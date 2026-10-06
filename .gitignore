@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Environnement virtuel
+.venv/
+venv/
+
+# MLflow (état local régénérable)
+mlruns/
+mlflow.db
+
+# Artefacts de modèle générés par le notebook
+artifacts/
