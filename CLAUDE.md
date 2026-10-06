@@ -4,45 +4,56 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-French MLOps teaching project ("TP IA Industrielle"). The entire codebase is one self-contained Jupyter notebook, [project_test_v1_final_final2.ipynb](project_test_v1_final_final2.ipynb), that implements a full ML lifecycle for a binary classification problem: predicting whether an order qualifies for express delivery (`express_eligible`).
+French MLOps teaching project ("TP IA Industrielle"). It predicts whether an order qualifies for express delivery (`express_eligible`, binary classification). The repo holds two views of the same problem:
 
-The notebook is deliberately **monolithic** — it is a starting template meant to be progressively decomposed into a production MLOps system across the course's 6 sessions. The final markdown cell, "Éléments à industrialiser", is the roadmap: each in-notebook function is a seed for a future module (its docstrings/comments say so explicitly, e.g. `validate_dataset` → `data_quality.py`, `predict_order_eligibility` → "cœur d'une API FastAPI", `batch_predict_orders` → scheduled batch job). When asked to "industrialize" or extract a piece, preserve this mapping.
+1. **`express_delivery/`** — the **industrialized application**: the notebook refactored into a layered, SOLID package (one class per file). This is the primary codebase.
+2. **`project_test_v1_final_final2.ipynb`** — the original **reference prototype** notebook (monolithic, end-to-end). Kept as documentation of the modeling intent; the package mirrors its logic. Its final "Éléments à industrialiser" table is the course roadmap.
 
-## Repository state
+When changing behavior, change the package and treat the notebook as a frozen reference unless explicitly asked to update it.
 
-- No git repo, no dependency manifest (`requirements.txt`/`pyproject.toml`), no test harness, no CI. This is by design — packaging, testing, and CI/CD are themselves later course deliverables. Do not assume any of these exist.
-- Running the notebook top-to-bottom creates two untracked directories in the working dir: `artifacts/` (model + metadata, see contract below) and `mlruns/` (local MLflow store).
+## Commands
 
-## Environment & commands
-
-Python 3.13. Dependencies are installed by the notebook's first cell (`%pip install -q pandas numpy scikit-learn matplotlib seaborn joblib mlflow`). Equivalent from a shell:
+Python 3.14 in `.venv`. The system `python3` is Homebrew/PEP 668-locked, so **always use `.venv/bin/python`** (or activate the venv).
 
 ```bash
-pip install pandas numpy scikit-learn matplotlib seaborn joblib mlflow
-# Run the whole pipeline headless:
-jupyter nbconvert --to notebook --execute --inplace project_test_v1_final_final2.ipynb
-# Inspect tracked experiments (experiment name is "livraison-express", NOT PROJECT_NAME):
-mlflow ui
+.venv/bin/python -m pip install -e ".[dev]"    # editable install + pytest
+.venv/bin/python -m pytest -q                  # run the whole test suite
+.venv/bin/python -m pytest tests/test_data_validator.py::test_doublon_identifiant_rejete  # single test
+.venv/bin/python -m express_delivery train     # generate data → train → save artifacts (+ MLflow run)
+.venv/bin/python -m express_delivery predict    # load saved model → predict on an example order
+mlflow ui                                       # inspect experiments (experiment name: "livraison-express")
 ```
 
-- Requires **scikit-learn ≥ 1.2** (uses `OneHotEncoder(sparse_output=...)`) and **pandas 2.x**.
-- The notebook was last executed on Windows (output paths show `artifacts\...` backslashes, `python.exe`); the current environment is macOS. Code uses `pathlib.Path`, so it is portable — the backslashes are just stale Windows run output, not a bug.
+- A console script `express-delivery` is installed too (equivalent to `python -m express_delivery`).
+- pytest is configured in `pyproject.toml` (`pythonpath=["."]`, `testpaths=["tests"]`).
 
-## Pipeline / data flow
+## Application architecture
 
-Cells run in order and form this chain:
+Dependencies point inward toward abstractions (DIP). Every class is in its own file; packages group by responsibility:
 
-1. **Synthetic data** — `generate_orders_dataset()` builds 6000 fake orders. Crucially, the target is drawn from a *known* latent logistic score (see the `score = ...` formula). The model is therefore trying to recover a generating process we defined, which is why the learned coefficients rank `distance_km`, `stock_available`, `carrier_capacity`, `preparation_time_min` highest — they match the formula weights. There is no external data source.
-2. **Validate** (`validate_dataset`) → **simulate bad data** → **clean** (`clean_orders_data`). Quality gate before training.
-3. **Feature selection** — `FEATURE_COLUMNS` / `NUMERIC_FEATURES` / `CATEGORICAL_FEATURES` / `TARGET_COLUMN` are the contract shared by training *and* inference. `order_id`/`order_date` are intentionally excluded from the model.
-4. **Train** — a single sklearn `Pipeline` = `ColumnTransformer` (numeric: median impute + scale; categorical: most-frequent impute + one-hot) → `LogisticRegression(class_weight="balanced")`. Target is imbalanced (~79% eligible), hence the balancing. Training runs inside an MLflow run ("logistic-regression-baseline") that logs params, metrics, and the model.
-5. **Evaluate** → **threshold** (`predict_with_threshold`) → **serve** (`predict_order_eligibility` single, `batch_predict_orders` batch) → **persist/reload** via joblib → feature-importance → model card.
+- **`domain/`** — framework-free value objects. `FeatureSchema` is the **single source of truth for columns**, shared by training and inference — the central contract. `PredictionResult` carries a traced prediction.
+- **`config/settings.py`** — `AppConfig` (frozen dataclass): every tunable (random_state, n_rows, test_size, threshold, artifact paths, MLflow names).
+- **`data/`** — `DataSource` ABC (**Strategy**) with `SyntheticDataSource`; `DataCleaner`; and `validation/`, a `ValidationRule` ABC plus one class per rule (`RequiredColumnsRule`, `ValueRangeRule`, `AllowedValuesRule`, …) composed by `DataValidator`. **Adding a check = adding a rule** (OCP), registered in `PipelineFactory.create_validator`.
+- **`features/` + `model/`** — `PreprocessorBuilder` (**Builder**, ColumnTransformer); `EstimatorFactory` ABC + `LogisticRegressionFactory` (**Factory** — swap the algorithm here); `ModelPipelineBuilder` composes them into the sklearn `Pipeline`.
+- **`training/`** — `DatasetSplitter`, `ModelTrainer` (orchestrates fit→evaluate→log within a tracker run), and `TrainTestSplit` / `TrainingResult` value objects.
+- **`evaluation/`** — `ModelEvaluator` → `EvaluationReport`.
+- **`tracking/`** — `ExperimentTracker` ABC (**Port**) with `MlflowExperimentTracker` (prod adapter) and `NullExperimentTracker` (**Null Object**, used by tests to avoid MLflow).
+- **`persistence/`** — `ModelRepository` ABC (**Repository**) with `JoblibModelRepository`, which writes the artifact contract: `express_delivery_model.joblib`, `metrics.json`, `features.json` in `artifacts/`.
+- **`prediction/eligibility_predictor.py`** — `EligibilityPredictor`, the future API/batch core (`predict_one` + `predict_batch`), validates inputs against the schema.
+- **`pipeline/`** — `TrainingPipeline` (**Facade**: load→validate→clean→split→build→train→save) and `PipelineFactory` (**composition root**: the only place that instantiates concrete classes; injects a tracker, defaulting to MLflow via a lazy import).
+- **`__main__.py`** — the `train`/`predict` CLI.
+
+Extension points: new data source → implement `DataSource`; new model → implement `EstimatorFactory` + wire in `PipelineFactory`; new quality check → add a `ValidationRule` + register it.
 
 ## Conventions & gotchas
 
-- **Language split**: prose, docstrings, and print/error messages are in French; code identifiers are in English. Keep this split when editing.
-- **Reproducibility**: `RANDOM_STATE = 42` is threaded through generation, split, and the model. Reuse it; don't introduce unseeded randomness.
-- **Inference contract**: prediction functions validate inputs against `FEATURE_COLUMNS` and raise `ValueError` on missing features; every prediction embeds `MODEL_VERSION`. Keep both behaviors if you refactor.
-- **Artifacts contract** (written to `artifacts/`, consumed by any future app/API): `express_delivery_model.joblib`, `metrics.json`, `features.json`, `batch_predictions.csv`.
-- **The last code cell intentionally raises `NameError`** (`input_dataframe` is undefined) — it is a documentation snippet showing how a future app would call the model, not executable code. Do not "fix" it unless converting it into a real usage example.
-- Warnings are globally silenced (`warnings.filterwarnings("ignore")`) and `datetime.utcnow()` is used (deprecated on 3.13) — be aware when touching those areas.
+- **Language split**: French docstrings/comments/messages, English identifiers. Keep it.
+- **`FeatureSchema` is the contract** — derive column lists from it; never hardcode them elsewhere.
+- **Reproducibility**: `random_state` (default 42) flows from `AppConfig` through the data source, splitter, and estimator factory.
+- **MLflow model logging forces `serialization_format="cloudpickle"`** (in `MlflowExperimentTracker.log_model`). MLflow 3.x defaults to skops, which rejects `numpy.dtype` as "untrusted types" and crashes the run. Do not remove this.
+- **Tests use `NullExperimentTracker`** and a `tmp_path` artifacts dir — they never touch MLflow or the real `artifacts/`.
+- Git-ignored because regenerable: `.venv/`, `artifacts/`, `mlruns/`, `mlflow.db`, `*.egg-info/`, `.pytest_cache/`.
+
+## Reference notebook (prototype)
+
+The notebook mirrors the package end-to-end. Two quirks are specific to it: the target is drawn from a *known* latent logistic score (so learned coefficients recover the generating formula — `distance_km`, `stock_available`, `carrier_capacity` dominate), and its **last code cell intentionally raises `NameError`** (`input_dataframe` undefined — a doc snippet, not a bug). Package metrics differ slightly from the notebook's because the notebook's duplicate-injection demo reorders one row before the split.

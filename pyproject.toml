@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "express-delivery"
+version = "1.0.0"
+description = "Prédiction d'éligibilité à la livraison express — version industrialisée du notebook (SOLID / clean code)."
+requires-python = ">=3.11"
+dependencies = [
+    "pandas",
+    "numpy",
+    "scikit-learn",
+    "joblib",
+    "mlflow",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+notebook = ["matplotlib", "seaborn", "jupyter"]
+
+[project.scripts]
+express-delivery = "express_delivery.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["express_delivery*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

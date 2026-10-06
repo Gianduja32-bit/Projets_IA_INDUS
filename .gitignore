@@ -3,6 +3,13 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 
+# Packaging / tests
+*.egg-info/
+build/
+dist/
+.eggs/
+.pytest_cache/
+
 # Environnement virtuel
 .venv/
 venv/
