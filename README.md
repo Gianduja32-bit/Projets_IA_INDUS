@@ -1,53 +1,62 @@
-# Projets_IA_INDUS
+# livraison-express-lite
 
-TP d'industrialisation de l'IA (MLOps) : prédire l'éligibilité d'une commande à la
-livraison express (`express_eligible`, classification binaire).
+Prédit si une commande est **éligible à la livraison express** (classification binaire, régression logistique) et expose le modèle via une API FastAPI. Projet du cours *Industrialisation de l'IA dans le cloud* (YNOV Toulouse, M2 Data & IA).
 
-Le dépôt propose deux vues du même problème :
+## Fonctionnement en bref
 
-- **`express_delivery/`** — l'**application industrialisée** : le notebook refactoré en
-  package en couches, respectant les principes SOLID (une classe par fichier) et
-  plusieurs patrons de conception (Strategy, Builder, Factory, Repository, Adapter,
-  Facade, Null Object).
-- **`project_test_v1_final_final2.ipynb`** — le **notebook prototype** d'origine,
-  conservé comme référence du travail de modélisation.
+```text
+commande JSON ──> OrderEntity ──> pipeline scikit-learn ──> probabilité ──> seuil ──> oui / non
+```
 
-## Installation
+L'entraînement (`train`) est un job ; l'API (`serve`) charge un modèle déjà entraîné. Détails : [ARCHITECTURE-livraison-express-lite.md](ARCHITECTURE-livraison-express-lite.md).
 
-Python 3.11+ (développé sous 3.14).
+## Démarrage rapide
+
+### Avec Docker (recommandé)
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+docker compose up --build        # entraîne le modèle dans l'image puis sert l'API sur :8000 (API_PORT=8001 pour changer)
+curl http://localhost:8000/health/ready
+curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d @order.json
+```
+
+### En local
+
+```bash
+python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
+python -m livraison_express_lite train
+python -m livraison_express_lite predict --file order.json
+python -m livraison_express_lite serve          # http://127.0.0.1:8000/docs
 ```
 
-## Utilisation
+## API
+
+| Endpoint | Rôle | Erreur |
+|---|---|---|
+| `GET /health` | le processus répond | — |
+| `GET /health/ready` | le modèle est chargé | 503 si absent |
+| `POST /predict` | prédit une commande | 503 si modèle absent |
+
+## Configuration
+
+Variables d'environnement (ou fichier `.env`, voir [.env.example](.env.example)) : `MODEL_PATH`, `MODEL_THRESHOLD`, `MODEL_VERSION`, `LOG_LEVEL`, `RANDOM_SEED`. Aucun secret n'est stocké dans l'image Docker.
+
+## Qualité
 
 ```bash
-python -m express_delivery train     # génère les données, entraîne, évalue et sauvegarde le modèle
-python -m express_delivery predict   # recharge le modèle et prédit sur une commande d'exemple
-pytest                               # lance la suite de tests
-mlflow ui                            # visualise les expériences (expérience « livraison-express »)
+ruff check src tests
+pytest
 ```
 
-L'entraînement écrit le contrat d'artefacts dans `artifacts/` :
-`express_delivery_model.joblib`, `metrics.json`, `features.json`.
+La CI GitHub Actions exécute ces deux commandes à chaque push et pull request.
 
-## Architecture
+## Versions et contribution
 
-| Couche | Rôle principal |
-|--------|----------------|
-| `domain/` | Objets valeur : `FeatureSchema` (contrat des colonnes), `PredictionResult` |
-| `config/` | `AppConfig` : paramètres centralisés et immuables |
-| `data/` | Sources (`DataSource` → `SyntheticDataSource`), nettoyage, règles de validation |
-| `features/`, `model/` | Préprocesseur, fabrique d'estimateur, assemblage du pipeline |
-| `training/`, `evaluation/` | Séparation, entraînement, métriques |
-| `tracking/` | Suivi d'expériences (port MLflow + traceur nul pour les tests) |
-| `persistence/` | Sauvegarde/chargement du modèle (`ModelRepository`) |
-| `prediction/` | `EligibilityPredictor` : cœur d'une future API (unitaire + batch) |
-| `pipeline/` | `TrainingPipeline` (façade) et `PipelineFactory` (racine de composition) |
+- Versionnement [SemVer](https://semver.org/lang/fr/), journal des changements dans [CHANGELOG.md](CHANGELOG.md).
+- Organisation des branches (GitFlow) et conventions : [CONTRIBUTING.md](CONTRIBUTING.md).
+- Signalement d'une faille : [SECURITY.md](SECURITY.md). Code de conduite : [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
-Points d'extension : nouvelle source de données → implémenter `DataSource` ; nouveau
-modèle → implémenter `EstimatorFactory` ; nouveau contrôle qualité → ajouter une
-`ValidationRule`.
+## Licence
+
+[MIT](LICENSE).
