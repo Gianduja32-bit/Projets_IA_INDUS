@@ -1,0 +1,21 @@
+services:
+  api:
+    build:
+      context: .
+      target: runtime
+    image: livraison-express-lite:local
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      MODEL_THRESHOLD: ${MODEL_THRESHOLD:-0.5}
+      MODEL_VERSION: ${MODEL_VERSION:-1.0.0}
+    # Durcissement : lecture seule, aucun privilège supplémentaire, aucune capability Linux.
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped

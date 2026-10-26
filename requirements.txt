@@ -1,7 +1,10 @@
+fastapi
+uvicorn
+pydantic-settings
 pandas
 numpy
 scikit-learn
-matplotlib
-seaborn
 joblib
-mlflow
+mlflow-skinny
+sqlalchemy
+alembic
