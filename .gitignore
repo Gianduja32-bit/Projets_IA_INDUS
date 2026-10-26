@@ -20,3 +20,8 @@ mlflow.db
 
 # Artefacts de modèle générés par le notebook
 artifacts/
+
+.env
+notebooks/artifacts/
+.ruff_cache/
+*.joblib
