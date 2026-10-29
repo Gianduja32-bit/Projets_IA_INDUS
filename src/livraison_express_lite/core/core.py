@@ -17,13 +17,14 @@ Principe SOLID.
 """
 import logging
 from datetime import datetime, timezone
+from pathlib import Path
 
 from ..config import Settings
 from ..domain.entities import ModelEntity
 from ..infrastructure.implementation.dev.in_memory_model_repository import FileModelRepository
-from ..infrastructure.implementation.dev.in_memory_order_repository import InMemoryOrderRepository
 from ..infrastructure.model_repository import ModelRepository
 from ..infrastructure.order_repository import OrderRepository
+from ..infrastructure.order_repository_factory import build_order_repository
 from .learning.ml_pipeline import MLPipeline
 from .learning.ml_predict import MLPredict
 from .learning.ml_trainer import MLTrainer
@@ -67,9 +68,10 @@ class Core:
         self.configure_logging(self._settings)
         logger.info("Initialisation du contexte d'exécution")
 
-        self.order_repository = InMemoryOrderRepository(generated=True)
         self.model_repository = FileModelRepository(self._settings.model_path)
         if load_model:
+            # Le service de prédiction n'a pas besoin des commandes : pas de connexion à la base.
+            self.order_repository = None
             self.model_pipeline = self.model_repository.load(self._settings.model_version)
             if self.model_pipeline is None:
                 logger.warning("Aucun modèle disponible pour la prédiction")
@@ -77,7 +79,9 @@ class Core:
             self.predict_service = (
                 MLPredict(self.model_pipeline) if self.model_pipeline is not None else None
             )
+            self._model_mtime = self._read_model_mtime()
         else:
+            self.order_repository = build_order_repository(self._settings)
             self.model_pipeline = MLPipeline().get_model_pipeline()
             self.model_trainer = MLTrainer(self.model_pipeline)
             self.predict_service = MLPredict(self.model_pipeline)
@@ -90,10 +94,29 @@ class Core:
             self._settings.random_seed,
         )
 
+    def _read_model_mtime(self) -> float | None:
+        path = Path(self._settings.model_path)
+        return path.stat().st_mtime if path.exists() else None
+
+    def reload_model_if_updated(self) -> None:
+        """Recharge le modèle si son fichier a changé (réentraînement par l'orchestrateur).
+
+        Le service de prédiction ne réentraîne jamais : il suit l'artefact produit ailleurs.
+        """
+        mtime = self._read_model_mtime()
+        if mtime is None or mtime == self._model_mtime or self.model_trainer is not None:
+            return
+        pipeline = self.model_repository.load(self._settings.model_version)
+        if pipeline is not None:
+            self.model_pipeline = pipeline
+            self.predict_service = MLPredict(pipeline)
+            self._model_mtime = mtime
+            logger.info("Nouveau modèle chargé (mtime=%s)", mtime)
+
     def get_settings(self) -> Settings:
         return self._settings
 
-    def get_order_repository(self) -> OrderRepository:
+    def get_order_repository(self) -> OrderRepository | None:
         return self.order_repository
 
     def get_model_repository(self) -> ModelRepository:
