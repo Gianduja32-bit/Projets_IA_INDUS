@@ -8,3 +8,4 @@ joblib
 mlflow-skinny
 sqlalchemy
 alembic
+pymongo

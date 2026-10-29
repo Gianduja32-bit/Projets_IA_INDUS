@@ -4,6 +4,21 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 
 ## [Unreleased]
 
+### Added
+- `MongoOrderRepository` : lecture des commandes depuis la base analytique MongoDB, choisie dans l'[ADR 0003](docs/adr/0003-source-des-donnees-mongodb.md), avec une factory pilotée par `ORDER_REPOSITORY_URL`.
+- Règle métier `eligibility_rule` qui produit le label `express_eligible` des commandes de l'ERP.
+- Simulateur ERP du cours (`erp_simulator/`) et script de remplissage de MongoDB pour les tests.
+- `docker-compose.test.yml` (environnement éphémère) et `docker-compose.prod.yml` (données persistantes, profils `train`, `orchestrator`, `erp`).
+- Orchestrateur Airflow (`orchestrator/`) : DAG de réentraînement quand assez de nouvelles commandes sont arrivées.
+- Commande CLI `count`.
+- Rechargement automatique du modèle par l'API quand il est réentraîné.
+
+### Changed
+- L'entraînement n'est plus fait à la construction de l'image Docker : c'est un job d'exécution (service `trainer` ou Airflow).
+- Écriture atomique du fichier modèle.
+- `OrderRepository` expose `get_training_data()`.
+- Le healthcheck Docker utilise `/health` (liveness) et non `/health/ready`.
+
 ## [0.1.0] - 2026-10-26
 
 ### Added

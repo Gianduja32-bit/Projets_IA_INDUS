@@ -39,7 +39,10 @@ class FileModelRepository(ModelRepository):
     def save(self, model: object, model_card: ModelEntity) -> None:
         """Enregistre les artifacts du modèle dans le système de fichiers local."""
         self._model_path.parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump(model, self._model_path)
+        # Écriture atomique : l'API qui recharge le modèle ne lit jamais un fichier à moitié écrit.
+        temp_path = self._model_path.with_suffix(".tmp")
+        joblib.dump(model, temp_path)
+        temp_path.replace(self._model_path)
         (self._model_path.parent / "metrics.json").write_text(
             json.dumps(model_card.metrics, indent=2, sort_keys=True)
         )
