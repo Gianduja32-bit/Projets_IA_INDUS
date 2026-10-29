@@ -1,21 +1,135 @@
+# Environnement de PROD : données persistantes, API toujours démarrée, réentraînement orchestré.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build                          # MongoDB + API
+#   docker compose -f docker-compose.prod.yml --profile train up trainer             # 1er entraînement manuel
+#   docker compose -f docker-compose.prod.yml --profile orchestrator up -d           # + Airflow (réentraînement)
+#   docker compose -f docker-compose.prod.yml --profile erp up -d                    # + ERP simulé (démo)
+#
+# En production réelle, MongoDB est alimentée par l'ETL de l'ERP : le profil `erp` ne sert qu'à
+# la démonstration. L'API démarre sans modèle (503 sur /health/ready) puis charge automatiquement
+# le premier modèle entraîné et chaque réentraînement.
+# Pour utiliser l'image publiée par la CI : APP_VERSION=0.1.0 docker compose ... pull api
+name: livraison-express-prod
+
+x-app: &app
+  image: ghcr.io/gianduja32-bit/projets_ia_indus:${APP_VERSION:-latest}
+  build:
+    context: .
+    target: runtime
+  environment: &app-env
+    ORDER_REPOSITORY_URL: mongodb://mongodb:27017
+    MODEL_PATH: /data/model/express_delivery_model.joblib
+    MLFLOW_TRACKING_URI: sqlite:////data/mlflow.db
+    MODEL_VERSION: ${MODEL_VERSION:-1.0.0}
+    MODEL_THRESHOLD: ${MODEL_THRESHOLD:-0.5}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
 services:
+  mongodb:
+    image: mongo:8
+    # Pas de port publié : seule l'application, sur le réseau Docker, y accède.
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' localhost:27017/test | grep 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   api:
-    build:
-      context: .
-      target: runtime
-    image: livraison-express-lite:local
+    <<: *app
     ports:
       - "${API_PORT:-8000}:8000"
-    environment:
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      MODEL_THRESHOLD: ${MODEL_THRESHOLD:-0.5}
-      MODEL_VERSION: ${MODEL_VERSION:-1.0.0}
-    # Durcissement : lecture seule, aucun privilège supplémentaire, aucune capability Linux.
-    read_only: true
-    tmpfs:
-      - /tmp
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
+    volumes:
+      - model_data:/data:ro
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  trainer:
+    <<: *app
+    profiles: ["train"]
+    command: ["python", "-m", "livraison_express_lite", "train"]
+    working_dir: /data   # MLflow écrit ses artefacts dans ./mlruns
+    volumes:
+      - model_data:/data
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    restart: "no"
+
+  orchestrator:
+    profiles: ["orchestrator"]
+    build:
+      context: .
+      dockerfile: orchestrator/Dockerfile
+    image: livraison-express-orchestrator:local
+    command: ["standalone"]
+    # Même utilisateur que l'application (écriture dans le volume partagé), groupe 0 pour Airflow.
+    user: "10001:0"
+    ports:
+      - "${AIRFLOW_PORT:-8080}:8080"
+    environment:
+      <<: *app-env
+      HOME: /tmp
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////airflow-db/airflow.db
+      MIN_NEW_ORDERS: ${MIN_NEW_ORDERS:-500}
+      RETRAIN_SCHEDULE: ${RETRAIN_SCHEDULE:-@hourly}
+    volumes:
+      - model_data:/data
+      - airflow_db:/airflow-db
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ---- ERP simulé (démonstration) : PostgreSQL = base de production, MongoDB = base analytique ----
+  postgres:
+    profiles: ["erp"]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: livraison_express
+      POSTGRES_USER: livraison
+      POSTGRES_PASSWORD: livraison
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U livraison -d livraison_express"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  erp-simulator:
+    profiles: ["erp"]
+    build:
+      context: erp_simulator
+    environment:
+      POSTGRES_DSN: postgresql://livraison:livraison@postgres:5432/livraison_express
+      MONGO_URI: mongodb://mongodb:27017
+      BATCH_SIZE: ${BATCH_SIZE:-100}
+      INTERVAL_SECONDS: ${INTERVAL_SECONDS:-5}
+      POSTGRES_HISTORY_ORDERS: ${POSTGRES_HISTORY_ORDERS:-1000}
+      RECENT_HISTORY_ORDERS: ${RECENT_HISTORY_ORDERS:-1000}
+      LIVE_ORDER_LIMIT: ${LIVE_ORDER_LIMIT:-0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+
+volumes:
+  mongo_data:
+  model_data:
+  airflow_db:
+  postgres_data:
