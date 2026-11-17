@@ -4,6 +4,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-17
+
 ### Added
 - `MongoOrderRepository` : lecture des commandes depuis la base analytique MongoDB, choisie dans l'[ADR 0006](docs/adr/0006-source-des-donnees-mongodb.md), avec une factory pilotée par `ORDER_REPOSITORY_URL`.
 - Règle métier `eligibility_rule` qui produit le label `express_eligible` des commandes de l'ERP.
@@ -34,5 +36,6 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 ### Changed
 - Remplacement du package `express_delivery` par la correction du cours (`livraison_express_lite`).
 
-[Unreleased]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/releases/tag/v0.1.0
