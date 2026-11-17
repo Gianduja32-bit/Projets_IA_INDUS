@@ -8,13 +8,13 @@ Prédit si une commande est **éligible à la livraison express** (classificatio
 commande JSON ──> OrderEntity ──> pipeline scikit-learn ──> probabilité ──> seuil ──> oui / non
 ```
 
-L'entraînement (`train`) est un job ; l'API (`serve`) charge un modèle déjà entraîné. Détails : [ARCHITECTURE-livraison-express-lite.md](ARCHITECTURE-livraison-express-lite.md).
+L'entraînement (`train`) est un job ; l'API (`serve`) charge un modèle déjà entraîné. Détails : [ARCHITECTURE-livraison-express-lite.md](ARCHITECTURE-livraison-express-lite.md). Décisions d'architecture (plateforme, cloud, stratégie de déploiement, base de données) : [docs/adr/](docs/adr/README.md).
 
 ## Démarrage rapide
 
 ### Avec Docker (recommandé)
 
-Les commandes viennent de **MongoDB**, la base analytique alimentée par l'ERP ([ADR 0003](docs/adr/0003-source-des-donnees-mongodb.md)).
+Les commandes viennent de **MongoDB**, la base analytique alimentée par l'ERP ([ADR 0006](docs/adr/0006-source-des-donnees-mongodb.md)).
 
 **Environnement de test** : tout est éphémère. MongoDB est en mémoire, remplie avec 2000 commandes ERP, puis le modèle est entraîné sur ces données et l'API démarre.
 

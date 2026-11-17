@@ -19,7 +19,7 @@ Always use `.venv/bin/python`.
 
 Docker: `API_PORT=8001 docker compose -f docker-compose.test.yml up --build` (host port 8000 is used by Airbyte on this machine); `docker-compose.prod.yml` has profiles `train`, `orchestrator` (Airflow, `AIRFLOW_PORT=8081`), `erp` (simulated ERP). `docker build --target test .` runs pytest in the image. The image is multi-stage (runtime is non-root, read-only, no `.env`, no model: training is a job writing to the shared `/data` volume).
 
-Data: orders come from MongoDB (ADR-0003) via `ORDER_REPOSITORY_URL`; the ERP provides no label, `domain/eligibility_rule.py` derives it. `erp_simulator/` is the course's external ERP, not part of the app.
+Data: orders come from MongoDB (ADR-0006) via `ORDER_REPOSITORY_URL`; the ERP provides no label, `domain/eligibility_rule.py` derives it. `erp_simulator/` is the course's external ERP, not part of the app.
 
 ## Git
 
