@@ -21,3 +21,5 @@ docs
 AGENTS.md
 CLAUDE.md
 .DS_Store
+erp_simulator
+docker-compose*.yml

@@ -1,0 +1,71 @@
+# Environnement de TEST : tout est éphémère et local.
+#   docker compose -f docker-compose.test.yml up --build
+#   curl localhost:8001/health/ready
+# MongoDB est en mémoire (tmpfs) et rempli par un jeu de commandes ERP de taille réduite.
+# Pour repartir de zéro : docker compose -f docker-compose.test.yml down -v
+name: livraison-express-test
+
+x-app: &app
+  build:
+    context: .
+    target: runtime
+  image: livraison-express-lite:test
+  environment: &app-env
+    ORDER_REPOSITORY_URL: mongodb://mongodb:27017
+    MODEL_PATH: /data/model/express_delivery_model.joblib
+    MLFLOW_TRACKING_URI: sqlite:////data/mlflow.db
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  mongodb:
+    image: mongo:8
+    tmpfs:
+      - /data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' localhost:27017/test | grep 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  seed:
+    build:
+      context: erp_simulator
+    command: ["python", "seed_mongo.py"]
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      SEED_ORDERS: ${SEED_ORDERS:-2000}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    restart: "no"
+
+  trainer:
+    <<: *app
+    command: ["python", "-m", "livraison_express_lite", "train"]
+    working_dir: /data   # MLflow écrit ses artefacts dans ./mlruns : il lui faut un dossier inscriptible
+    volumes:
+      - model_data:/data
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    restart: "no"
+
+  api:
+    <<: *app
+    ports:
+      - "${API_PORT:-8001}:8000"
+    volumes:
+      - model_data:/data:ro
+    depends_on:
+      trainer:
+        condition: service_completed_successfully
+
+volumes:
+  model_data:

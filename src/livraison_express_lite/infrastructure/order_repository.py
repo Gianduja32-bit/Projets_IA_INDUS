@@ -54,3 +54,8 @@ class OrderRepository(ABC):
     def count(self) -> int:
         """Retourne le nombre de commandes."""
         raise NotImplementedError # L'implémentation se fait dans le dossier infrastructure/
+
+    @abstractmethod
+    def get_training_data(self) -> tuple[list[OrderEntity], list[int]]:
+        """Retourne les commandes et leur label `express_eligible`, dans le même ordre."""
+        raise NotImplementedError # L'implémentation se fait dans le dossier infrastructure/

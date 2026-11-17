@@ -4,6 +4,7 @@
 python -m livraison_express_lite serve                      # démarre l'API
 python -m livraison_express_lite train                      # entraîne et sauvegarde le modèle
 python -m livraison_express_lite predict --file order.json  # prédiction en local, sans serveur
+python -m livraison_express_lite count                         # nombre de commandes disponibles
 ```
 
 Pourquoi une CLI en plus de l'API ? Parce que toutes les opérations d'un projet ML ne
@@ -50,6 +51,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Entraîner le modèle et écrire ses artefacts (MODEL_PATH).",
     )
 
+    subcommands.add_parser(
+        "count",
+        help="Afficher le nombre de commandes disponibles (utilisé par l'orchestrateur).",
+    )
+
     predict = subcommands.add_parser(
         "predict",
         help="Prédire l'éligibilité d'une commande lue dans un fichier JSON.",
@@ -73,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
             return _serve(args)
         if args.command == "train":
             return _train()
+        if args.command == "count":
+            return _count()
         if args.command == "predict":
             return _predict(args.file)
     except KeyboardInterrupt:
@@ -103,6 +111,15 @@ def _train() -> int:
     logger.info("Début de l'entraînement du modèle")
     core.train_model()
     logger.info("Entraînement terminé avec succès en %.2f s", time.perf_counter() - started_at)
+    return 0
+
+
+def _count() -> int:
+    """Afficher sur stdout le nombre de commandes du dépôt (une seule ligne, lisible par un script)."""
+    from .config import Settings
+    from .infrastructure.order_repository_factory import build_order_repository
+
+    print(build_order_repository(Settings()).count())
     return 0
 
 
