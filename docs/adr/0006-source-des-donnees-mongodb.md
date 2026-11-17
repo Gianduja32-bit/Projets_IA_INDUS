@@ -1,4 +1,4 @@
-# ADR 0003 — Source des données d'entraînement : MongoDB (base analytique)
+# ADR 0006 — Source des données d'entraînement : MongoDB (base analytique)
 
 - **Statut** : Accepté (précise et remplace en partie l'ADR 0001)
 - **Date** : 2026-10-29

@@ -4,7 +4,7 @@ L'ERP ne fournit pas l'issue réelle des livraisons : les commandes arrivent san
 Ce module en fabrique une, de façon **déterministe et reproductible** (le tirage est
 initialisé par `order_id`), à partir d'un score métier inspiré du notebook. C'est un
 label de substitution adapté à un jeu pédagogique : en production, il serait remplacé
-par l'issue réelle de la livraison (voir ADR-0003).
+par l'issue réelle de la livraison (voir ADR-0006).
 """
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""`OrderRepository` branché sur la base analytique MongoDB (ADR-0003).
+"""`OrderRepository` branché sur la base analytique MongoDB (ADR-0006).
 
 Lit la collection `orders` alimentée par l'ERP via l'ETL. Les documents sont convertis
 en `OrderEntity` : aucun type MongoDB ne sort de cette classe.

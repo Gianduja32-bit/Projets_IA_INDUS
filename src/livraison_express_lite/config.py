@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     mlflow_model_uri: str = ""
     # Seuil de décision qui transforme une probabilité en oui/non (cellule 31).
     model_threshold: float = 0.5
-    # Chaîne de connexion de l'OrderRepository : "memory://" ou "mongodb://hôte:27017" (ADR-0003).
+    # Chaîne de connexion de l'OrderRepository : "memory://" ou "mongodb://hôte:27017" (ADR-0006).
     order_repository_url: str = "memory://"
     mongo_database: str = "livraison_express"
     mongo_collection: str = "orders"

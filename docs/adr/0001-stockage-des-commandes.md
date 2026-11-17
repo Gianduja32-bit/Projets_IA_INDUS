@@ -1,9 +1,9 @@
 # ADR 0001 — Stockage des commandes
 
-- **Statut** : Accepté — la source d'entraînement est précisée par l'[ADR 0003](0003-source-des-donnees-mongodb.md)
+- **Statut** : Accepté — la source d'entraînement est précisée par l'[ADR 0006](0006-source-des-donnees-mongodb.md)
 - **Date** : 2026-10-06
 - **Décideurs** : équipe projet `eligibilite-livraison-express`
-- **Code concerné** : `express_delivery/data/`
+- **Code concerné** : `src/livraison_express_lite/infrastructure/` (voir la note de mise à jour)
 
 ## Contexte et problème
 
@@ -96,3 +96,17 @@ la bascule vers le duo PostgreSQL + objet se fait en prod via la configuration.
 - Implémenter les `DataSource` concrètes (`PostgresOrderSource`, `ParquetOrderSource`).
 - Définir le job d'export et sa planification.
 - Voir l'ADR 0002 pour le stockage des artefacts de modèles.
+
+## Note de mise à jour (2026-11-17)
+
+Le package `express_delivery` a été remplacé par `livraison_express_lite` (correction du
+cours). La décision ne change pas ; seuls les noms du code ont changé :
+
+| Nom dans cet ADR | Équivalent actuel |
+|---|---|
+| `DataSource` (patron Strategy) | `OrderRepository` (`infrastructure/order_repository.py`) |
+| `SyntheticDataSource` | `InMemoryOrderRepository` + `order_generator.py` |
+| `FeatureSchema` | `core/learning/order_feature.py` (`FEATURE_COLUMNS`) |
+| `DataValidator` | pas d'équivalent pour l'instant |
+| `PostgresOrderSource` | non implémenté : l'[ADR 0006](0006-source-des-donnees-mongodb.md) a retenu MongoDB (`MongoOrderRepository`) |
+

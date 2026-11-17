@@ -3,7 +3,7 @@
 - **Statut** : Accepté
 - **Date** : 2026-10-06
 - **Décideurs** : équipe projet `eligibilite-livraison-express`
-- **Code concerné** : `express_delivery/persistence/`, `express_delivery/tracking/`
+- **Code concerné** : `src/livraison_express_lite/infrastructure/`, `src/livraison_express_lite/core/learning/ml_trainer.py` (voir la note de mise à jour)
 
 ## Contexte et problème
 
@@ -89,3 +89,16 @@ Adopter **MLflow Tracking + Model Registry** (Option C) :
 - Déployer un serveur MLflow + ses stores ; définir la politique de promotion.
 - Implémenter `MlflowModelRepository` (port `ModelRepository`).
 - Lié à l'ADR 0001 (stockage des commandes).
+
+## Note de mise à jour (2026-11-17)
+
+Le package `express_delivery` a été remplacé par `livraison_express_lite` (correction du
+cours). La décision ne change pas ; seuls les noms du code ont changé :
+
+| Nom dans cet ADR | Équivalent actuel |
+|---|---|
+| `JoblibModelRepository` | `FileModelRepository` (`infrastructure/implementation/dev/in_memory_model_repository.py`) |
+| `MlflowExperimentTracker` | appels MLflow directs dans `MLTrainer` (`core/learning/ml_trainer.py`) |
+| dossier `artifacts/` | chemin `MODEL_PATH` ; volume `/data/model` dans Docker |
+| `MlflowModelRepository` | non implémenté (suivi toujours ouvert) |
+
