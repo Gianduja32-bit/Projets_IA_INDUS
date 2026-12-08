@@ -4,6 +4,22 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 
 ## [Unreleased]
 
+### Added
+- Monitoring (cours 7, ADR 0008 à 0011) :
+  - métriques Prometheus sur `GET /metrics` (SLI de l'API, modèle en service), node-exporter pour le matériel, règles d'alerte SLO (latence p95 < 0,2 s, disponibilité > 99,9 %) et tableau de bord Grafana provisionné ;
+  - traces OpenTelemetry exportées vers Jaeger (API, prédiction, étapes de l'entraînement, MongoDB), en-tête `X-Trace-Id` ;
+  - logs JSON corrélés par `trace_id`, centralisés dans Elasticsearch par Logstash et consultés dans Kibana (profil `logs`) ;
+  - interface MLflow pour l'historique des entraînements (profil `mlflow`).
+- Contrôle qualité avant publication d'un modèle : ROC AUC minimale et non-régression par rapport au modèle en service ; un modèle refusé n'est pas publié (code de sortie 3, tâche Airflow « skipped »).
+- Fiche du modèle (`model_card.json`) écrite à côté du modèle.
+- Alertes de dérive des prédictions et de modèle périmé.
+
+### Changed
+- La supervision (Prometheus, Grafana, Jaeger, node-exporter) fait partie de la pile de prod par défaut.
+- La documentation interactive (`/docs`) n'est plus servie quand `ENVIRONMENT=prod`.
+- `mlflow-skinny` est épinglé (3.16.1) pour rester compatible avec le serveur MLflow.
+- La version du paquet est lue depuis `pyproject.toml` (`__version__`).
+
 ## [0.2.0] - 2026-11-17
 
 ### Added

@@ -97,3 +97,10 @@ Les correctifs urgents suivent le même chemin : branche `hotfix/`, version patc
 - Ajouter le reverse proxy nginx et une deuxième instance API (blue/green) en on-premise, ou
   les target groups ALB en cloud.
 - Écrire la procédure de déploiement et de rollback dans le README.
+
+## Note de mise à jour (2026-12-08)
+
+Le contrôle qualité demandé dans « Suivi » est en place ([ADR 0011](0011-monitoring-performance-ml.md)) :
+un modèle réentraîné n'est publié que si sa ROC AUC atteint 0,70 et ne baisse pas de plus de
+0,02 par rapport au modèle en service. Sinon, l'ancien modèle reste en service et la tâche
+Airflow `train_model` est marquée « skipped ». Le « Big Bang » du modèle n'existe plus.
