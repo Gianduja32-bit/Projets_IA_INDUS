@@ -1,8 +1,14 @@
+"""Prédiction de l'éligibilité d'une commande avec le modèle chargé."""
+
 from datetime import datetime, timezone
+
+from opentelemetry import trace
 
 from ...config import Settings
 from ...domain.entities import OrderEntity, PredictionEntity
 from .order_feature import orders_to_dataframe
+
+tracer = trace.get_tracer(__name__)
 
 
 class MLPredict:
@@ -33,13 +39,17 @@ class MLPredict:
 
     Returns
     -------
-    dict
+    PredictionEntity
         Résultat de la prédiction.
     """
-        input_df = orders_to_dataframe([order])
+        # Span dédié : dans Jaeger, on distingue le temps du modèle du reste de la requête.
+        with tracer.start_as_current_span("model.predict") as span:
+            input_df = orders_to_dataframe([order])
 
-        probability = float(self.model_pipeline.predict_proba(input_df)[0, 1])
-        eligible = probability >= self.threshold
+            probability = float(self.model_pipeline.predict_proba(input_df)[0, 1])
+            eligible = probability >= self.threshold
+            span.set_attribute("model.version", self.model_version)
+            span.set_attribute("prediction.probability", probability)
 
         return PredictionEntity(
             express_eligible=bool(eligible),

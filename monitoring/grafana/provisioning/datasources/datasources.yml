@@ -1,0 +1,33 @@
+# Sources de données Grafana, créées au démarrage (aucune configuration manuelle).
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+
+  - name: Jaeger
+    uid: jaeger
+    type: jaeger
+    access: proxy
+    url: http://jaeger:16686
+    jsonData:
+      # Depuis une trace, un clic ouvre les logs qui portent le même trace_id (ADR-0010).
+      tracesToLogsV2:
+        datasourceUid: elasticsearch
+        customQuery: true
+        query: 'trace_id:"$${__trace.traceId}"'
+
+  # Disponible avec le profil `logs` (Elasticsearch).
+  - name: Elasticsearch
+    uid: elasticsearch
+    type: elasticsearch
+    access: proxy
+    url: http://elasticsearch:9200
+    jsonData:
+      index: "livraison-logs-*"
+      timeField: "@timestamp"
+      logMessageField: message
+      logLevelField: level

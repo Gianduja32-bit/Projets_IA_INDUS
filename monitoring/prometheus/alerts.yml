@@ -1,0 +1,118 @@
+# Règles d'enregistrement (SLI) et d'alerte (ADR-0008, ADR-0011).
+#
+# Deux SLO seulement (piège du cours : « trop de SLO »), sur la route qui a un impact
+# utilisateur, POST /predict :
+#   - latence  : p95 < 0,2 s ;
+#   - disponibilité : > 99,9 % des requêtes sans erreur serveur (5xx).
+# Les autres alertes signalent une panne (API, modèle) ou une ressource saturée.
+# Une alerte est visible dans Prometheus (/alerts) et dans le tableau de bord Grafana.
+groups:
+  - name: sli-api
+    rules:
+      - record: sli:predict_availability:ratio_1h
+        expr: |
+          1 - (
+            sum(rate(http_requests_total{route="/predict", status=~"5.."}[1h]))
+            / sum(rate(http_requests_total{route="/predict"}[1h]))
+          )
+      - record: sli:predict_latency_p95:seconds_5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{route="/predict"}[5m])))
+      - record: sli:predict_errors:ratio_5m
+        expr: |
+          sum(rate(http_requests_total{route="/predict", status=~"[45].."}[5m]))
+          / sum(rate(http_requests_total{route="/predict"}[5m]))
+      - record: sli:predict_throughput:per_minute
+        expr: sum(rate(http_requests_total{route="/predict"}[5m])) * 60
+
+  - name: slo-api
+    rules:
+      - alert: ApiIndisponible
+        expr: up{job="api"} == 0
+        for: 1m
+        labels:
+          severity: critique
+        annotations:
+          summary: "L'API ne répond plus à Prometheus depuis 1 minute."
+      - alert: SloLatenceDepasse
+        expr: sli:predict_latency_p95:seconds_5m > 0.2
+        for: 5m
+        labels:
+          severity: avertissement
+        annotations:
+          summary: "Latence p95 de /predict à {{ $value | humanizeDuration }} (SLO : 0,2 s)."
+          description: "Jaeger : service livraison-api, opération POST /predict, trier par durée."
+      - alert: SloDisponibiliteDepasse
+        expr: sli:predict_availability:ratio_1h < 0.999
+        for: 5m
+        labels:
+          severity: critique
+        annotations:
+          summary: "Disponibilité de /predict à {{ $value | humanizePercentage }} (SLO : 99,9 %)."
+          description: "Kibana : level : ERROR et service : livraison-api, puis suivre le trace_id."
+      - alert: TauxErreursEleve
+        expr: sli:predict_errors:ratio_5m > 0.05
+        for: 10m
+        labels:
+          severity: avertissement
+        annotations:
+          summary: "Plus de 5 % de réponses 4xx/5xx sur /predict."
+
+  - name: modele
+    rules:
+      - alert: ModeleNonCharge
+        expr: model_loaded == 0
+        for: 5m
+        labels:
+          severity: critique
+        annotations:
+          summary: "Aucun modèle en service : /predict répond 503."
+      - alert: ModeleQualiteInsuffisante
+        expr: model_evaluation_metric{metric="roc_auc"} < 0.7
+        labels:
+          severity: avertissement
+        annotations:
+          summary: "ROC AUC du modèle en service à {{ $value }} (< 0,7)."
+      - alert: ModelePerime
+        expr: time() - model_trained_timestamp_seconds > 7 * 24 * 3600
+        labels:
+          severity: avertissement
+        annotations:
+          summary: "Modèle entraîné il y a plus de 7 jours : vérifier le DAG de réentraînement."
+      - alert: DeriveDesPredictions
+        # Part de « oui » sur la dernière heure comparée à celle mesurée à l'entraînement.
+        expr: |
+          abs(
+            sum(rate(predictions_total{decision="oui"}[1h])) / sum(rate(predictions_total[1h]))
+            - on() model_evaluation_metric{metric="predicted_positive_rate"}
+          ) > 0.15
+        for: 30m
+        labels:
+          severity: avertissement
+        annotations:
+          summary: "Part de commandes express prédites éloignée de l'entraînement : dérive probable."
+
+  - name: materiel
+    rules:
+      - alert: CpuHoteSature
+        expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.9
+        for: 10m
+        labels:
+          severity: avertissement
+        annotations:
+          summary: "CPU de l'hôte au-delà de 90 % depuis 10 minutes."
+      - alert: MemoireHoteFaible
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 10m
+        labels:
+          severity: avertissement
+        annotations:
+          summary: "Moins de 10 % de mémoire disponible sur l'hôte."
+      - alert: DisqueHotePresquePlein
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.1
+        for: 10m
+        labels:
+          severity: avertissement
+        annotations:
+          summary: "Moins de 10 % d'espace disque libre sur l'hôte."

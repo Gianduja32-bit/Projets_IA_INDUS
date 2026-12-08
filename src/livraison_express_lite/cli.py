@@ -12,10 +12,11 @@ sont pas des requêtes HTTP : l'entraînement est ici un **job** (CI, cron),
 pas un endpoint. Exposer un `POST /train` serait une erreur d'architecture :
 n'importe qui pourrait consommer le CPU/GPU du service de prédiction.
 
-Code de sortie : `0` = succès, `1` = échec. Un job en CI qui renvoie 0 après un
-entraînement raté est un piège silencieux, d'où le `try/except` central de `main()`
-qui journalise l'erreur complète et renvoie 1 (la trace part dans stderr, pas dans
-un faux succès).
+Code de sortie : `0` = succès, `1` = échec, `3` = modèle refusé par le contrôle qualité
+(l'ancien modèle reste en service, ADR-0011 ; Airflow marque alors la tâche « skipped »).
+Un job en CI qui renvoie 0 après un entraînement raté est un piège silencieux, d'où le
+`try/except` central de `main()` qui journalise l'erreur complète et renvoie 1 (la trace
+part dans stderr, pas dans un faux succès).
 """
 
 from __future__ import annotations
@@ -29,9 +30,14 @@ import traceback
 from dataclasses import asdict
 from pathlib import Path
 
+from livraison_express_lite.config import Settings
 from livraison_express_lite.domain.entities import OrderEntity
+from livraison_express_lite.domain.exceptions import ModelRejectedError
+from livraison_express_lite.observability.structured_logging import configure_logging
 
 logger = logging.getLogger(__name__)
+
+EXIT_MODEL_REJECTED = 3
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -74,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     et on retourne un code (succès = 0, échec = 1).
     """
     args = build_parser().parse_args(argv)
+    configure_logging(Settings())
     try:
         if args.command == "serve":
             return _serve(args)
@@ -98,25 +105,32 @@ def _serve(args: argparse.Namespace) -> int:
 
     from .api.app import create_app
 
-    uvicorn.run(create_app(), host=args.host, port=args.port)
+    # log_config=None : uvicorn garde notre configuration (logs JSON) ; le journal des accès
+    # est écrit par le middleware de l'API, avec le trace_id.
+    uvicorn.run(create_app(), host=args.host, port=args.port, log_config=None, access_log=False)
     return 0
 
 
 def _train() -> int:
     """Entrainement du modèle de machine learning."""
     from .core.core import Core
+    from .observability.tracing import configure_tracing
 
+    configure_tracing(Settings())
     started_at = time.perf_counter()
     core = Core()
     logger.info("Début de l'entraînement du modèle")
-    core.train_model()
+    try:
+        core.train_model()
+    except ModelRejectedError as rejection:
+        print(f"Modèle refusé, le modèle en service est conservé : {rejection}", file=sys.stderr)
+        return EXIT_MODEL_REJECTED
     logger.info("Entraînement terminé avec succès en %.2f s", time.perf_counter() - started_at)
     return 0
 
 
 def _count() -> int:
     """Afficher sur stdout le nombre de commandes du dépôt (une seule ligne, lisible par un script)."""
-    from .config import Settings
     from .infrastructure.order_repository_factory import build_order_repository
 
     print(build_order_repository(Settings()).count())
