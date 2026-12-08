@@ -5,7 +5,14 @@ pandas
 numpy
 scikit-learn
 joblib
-mlflow-skinny
+# Épinglé : le serveur MLflow du profil monitoring (même version) lit la base des runs (ADR-0011).
+mlflow-skinny==3.16.1
 sqlalchemy
 alembic
 pymongo
+# Observabilité : métriques (ADR-0008), traces (ADR-0009)
+prometheus-client
+opentelemetry-sdk
+opentelemetry-exporter-otlp-proto-http
+opentelemetry-instrumentation-fastapi
+opentelemetry-instrumentation-pymongo

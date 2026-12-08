@@ -3,14 +3,30 @@
 from __future__ import annotations
 
 import logging
+import time
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
+from .. import __version__
+from ..config import Settings
 from ..core.core import Core
 from ..domain.entities import OrderEntity, PredictionEntity
+from ..observability.metrics import (
+    HTTP_LATENCY,
+    HTTP_REQUESTS,
+    observe_model,
+    observe_prediction,
+)
+from ..observability.structured_logging import configure_logging
+from ..observability.tracing import configure_tracing, current_trace_id, instrument_fastapi
 
 logger = logging.getLogger(__name__)
+access_logger = logging.getLogger("livraison_express_lite.access")
+
+# Routes interrogées en boucle (sonde Docker, Prometheus) : comptées, mais pas journalisées.
+_QUIET_ROUTES = {"/health", "/health/ready", "/metrics"}
 
 
 def _current_predict_service(request: Request):
@@ -22,9 +38,26 @@ def _current_predict_service(request: Request):
     return core.get_predict_service()
 
 
+def _route_template(request: Request) -> str:
+    """Modèle de la route appelée (`/predict`), pour borner la cardinalité des métriques."""
+    route = request.scope.get("route")
+    return getattr(route, "path", "non_routee")
+
+
 def create_app() -> FastAPI:
     """Créer l'API et charger le modèle persistant si disponible."""
-    api = FastAPI(title="Livraison Express Lite")
+    settings = Settings()
+    configure_logging(settings)
+    configure_tracing(settings)
+    # En prod, la documentation interactive n'est pas exposée (surface d'attaque, ADR-0007).
+    docs_enabled = settings.environment != "prod"
+    api = FastAPI(
+        title="Livraison Express Lite",
+        version=__version__,
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if docs_enabled else None,
+    )
 
     try:
         api.state.core = Core(load_model=True)
@@ -33,6 +66,39 @@ def create_app() -> FastAPI:
     except Exception:
         logger.exception("Impossible de charger le modèle au démarrage de l'API")
         api.state.core = None
+
+    @api.middleware("http")
+    async def observe_requests(request: Request, call_next):
+        """Mesurer chaque requête (métriques SLI), la journaliser et renvoyer son `trace_id`."""
+        started_at = time.perf_counter()
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+        finally:
+            duration = time.perf_counter() - started_at
+            route = _route_template(request)
+            HTTP_REQUESTS.labels(request.method, route, str(status_code)).inc()
+            HTTP_LATENCY.labels(request.method, route).observe(duration)
+            if route not in _QUIET_ROUTES:
+                access_logger.info(
+                    "%s %s %d",
+                    request.method,
+                    request.url.path,
+                    status_code,
+                    extra={
+                        "http_method": request.method,
+                        "http_path": request.url.path,
+                        "status_code": status_code,
+                        "duration_ms": round(duration * 1000, 2),
+                        "client_ip": request.client.host if request.client else None,
+                    },
+                )
+        trace_id = current_trace_id()
+        if trace_id:
+            # Le client peut citer cet identifiant : on retrouve sa trace et ses logs.
+            response.headers["X-Trace-Id"] = trace_id
+        return response
 
     @api.get("/health")
     def health() -> dict[str, str]:
@@ -53,8 +119,23 @@ def create_app() -> FastAPI:
         if predict_service is None:
             raise HTTPException(status_code=503, detail="Modèle indisponible")
 
-        return predict_service.predict(payload)
+        prediction = predict_service.predict(payload)
+        observe_prediction(prediction.decision, prediction.probability)
+        return prediction
 
+    @api.get("/metrics", include_in_schema=False)
+    def metrics(request: Request) -> Response:
+        """Métriques au format Prometheus ; réservé au réseau interne (ADR-0008)."""
+        core = request.app.state.core
+        if core is not None:
+            core.reload_model_if_updated()
+        observe_model(
+            core.get_model_card() if core else None,
+            loaded=core is not None and core.get_predict_service() is not None,
+        )
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+    instrument_fastapi(api)
     return api
 
 

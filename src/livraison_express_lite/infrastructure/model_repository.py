@@ -7,8 +7,8 @@ l'erreur classique :
    `joblib.dump`, `metrics.json`, `features.json`) ;
 2. **Lire** un modèle déjà entraîné au démarrage de l'API (cellule 43 :
    `joblib.load`) — c'est ce qui distingue un service de production d'un notebook ;
-3. **Savoir quelle version est en service** et l'exposer (cellule 55 : la model card,
-   endpoint `GET /v1/model`, vu en prochaine séance).
+3. **Savoir quelle version est en service** et l'exposer (cellule 55 : la model card) :
+   le contrôle qualité la compare au nouveau modèle, le monitoring l'affiche.
 
 Un service de prédiction ne doit jamais réentraîner un modèle au démarrage : il charge
 un artefact produit ailleurs. Cette séparation entraînement / service est l'un des
@@ -48,7 +48,13 @@ class ModelRepository(ABC):
         Retourn None si aucun modèle n'a pu être chargé.
 
         Notebook: cellule 43 (joblib.load).
+        """
+        raise NotImplementedError # L'implémentation se fait dans le dossier infrastructure/
 
+    @abstractmethod
+    def load_card(self) -> ModelEntity | None:
+        """Retourne la fiche (model card) du modèle enregistré, ou None s'il n'y en a pas.
 
+        Notebook: cellule 55 (model card).
         """
         raise NotImplementedError # L'implémentation se fait dans le dossier infrastructure/

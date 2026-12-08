@@ -9,7 +9,9 @@ réentraîne dès qu'on a suffisamment de nouvelles données, pas à chaque dép
 - `enough_new_orders`: court-circuite si moins de MIN_NEW_ORDERS nouvelles commandes depuis
                        le dernier entraînement.
 - `train_model`      : lance `python -m livraison_express_lite train` ; le modèle est écrit
-                       dans le volume partagé et l'API le recharge toute seule.
+                       dans le volume partagé et l'API le recharge toute seule. S'il est refusé
+                       par le contrôle qualité (code de sortie 3, ADR-0011), la tâche est
+                       marquée « skipped » et le modèle en service est conservé.
 - `remember_count`   : mémorise le nombre de commandes vues (Variable Airflow).
 
 L'application s'exécute dans son venv (`APP_PYTHON`), isolé de celui d'Airflow.
@@ -28,6 +30,7 @@ from airflow.operators.python import PythonOperator, ShortCircuitOperator
 logger = logging.getLogger(__name__)
 
 APP_PYTHON = "/home/airflow/app-venv/bin/python"
+EXIT_MODEL_REJECTED = 3  # voir livraison_express_lite.cli
 MIN_NEW_ORDERS = int(os.getenv("MIN_NEW_ORDERS", "500"))
 RETRAIN_SCHEDULE = os.getenv("RETRAIN_SCHEDULE", "@hourly")
 LAST_COUNT_VARIABLE = "last_training_orders_count"
@@ -69,6 +72,8 @@ with DAG(
         # MLflow écrit ses artefacts dans ./mlruns : on travaille dans le volume inscriptible.
         bash_command=f"cd /data && {APP_PYTHON} -m livraison_express_lite train",
         append_env=True,
+        # Modèle refusé : pas une panne, on ne relance pas (retries) un entraînement identique.
+        skip_on_exit_code=EXIT_MODEL_REJECTED,
     )
     remember = PythonOperator(
         task_id="remember_count", python_callable=remember_count

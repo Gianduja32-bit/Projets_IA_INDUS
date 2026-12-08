@@ -19,17 +19,24 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
+from opentelemetry import trace
+
 from ..config import Settings
 from ..domain.entities import ModelEntity
+from ..domain.exceptions import ModelRejectedError
 from ..infrastructure.implementation.dev.in_memory_model_repository import FileModelRepository
 from ..infrastructure.model_repository import ModelRepository
 from ..infrastructure.order_repository import OrderRepository
 from ..infrastructure.order_repository_factory import build_order_repository
+from ..observability.structured_logging import configure_logging
 from .learning.ml_pipeline import MLPipeline
 from .learning.ml_predict import MLPredict
 from .learning.ml_trainer import MLTrainer
+from .learning.order_feature import FEATURE_COLUMNS
+from .learning.quality_gate import check_model_quality
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer(__name__)
 
 
 class Core:
@@ -47,6 +54,7 @@ class Core:
     model_trainer: MLTrainer
     model_pipeline: MLPipeline
     predict_service: MLPredict
+    model_card: ModelEntity | None
 
     # Singleton
     def __new__(cls, load_model: bool = False):
@@ -65,7 +73,7 @@ class Core:
         if getattr(self, "_initialized", False) and self._load_model == load_model:
             return
 
-        self.configure_logging(self._settings)
+        configure_logging(self._settings)
         logger.info("Initialisation du contexte d'exécution")
 
         self.model_repository = FileModelRepository(self._settings.model_path)
@@ -75,6 +83,9 @@ class Core:
             self.model_pipeline = self.model_repository.load(self._settings.model_version)
             if self.model_pipeline is None:
                 logger.warning("Aucun modèle disponible pour la prédiction")
+            self.model_card = (
+                self.model_repository.load_card() if self.model_pipeline is not None else None
+            )
             self.model_trainer = None
             self.predict_service = (
                 MLPredict(self.model_pipeline) if self.model_pipeline is not None else None
@@ -85,6 +96,7 @@ class Core:
             self.model_pipeline = MLPipeline().get_model_pipeline()
             self.model_trainer = MLTrainer(self.model_pipeline)
             self.predict_service = MLPredict(self.model_pipeline)
+            self.model_card = None
         self._load_model = load_model
         self._initialized = True
         logger.info(
@@ -109,6 +121,7 @@ class Core:
         pipeline = self.model_repository.load(self._settings.model_version)
         if pipeline is not None:
             self.model_pipeline = pipeline
+            self.model_card = self.model_repository.load_card()
             self.predict_service = MLPredict(pipeline)
             self._model_mtime = mtime
             logger.info("Nouveau modèle chargé (mtime=%s)", mtime)
@@ -131,50 +144,59 @@ class Core:
     def get_predict_service(self) -> MLPredict | None:
         return self.predict_service
 
+    def get_model_card(self) -> ModelEntity | None:
+        """Fiche du modèle en service (version, métriques, date d'entraînement)."""
+        return self.model_card
+
     def train_model(self):
-        logger.info("Récupération des données d'entraînement")
-        orders, labels = self.order_repository.get_training_data()
-        logger.info("Données prêtes (commandes=%d, labels=%d)", len(orders), len(labels))
-        run_id, metrics, y_pred, y_proba = self.model_trainer.train(orders, labels)
+        """Entraîner, contrôler la qualité puis publier le modèle (job `train`).
 
-        model_card = ModelEntity(
-            project="livraison-express-lite",
-            model_version=self._settings.model_version,
-            model_type="LogisticRegression",
-            task="classification binaire",
-            target="express_eligible",
-            threshold=self._settings.model_threshold,
-            features=[
-                "hour",
-                "day_of_week",
-                "weekend",
-                "distance_km",
-                "order_value_eur",
-                "weight_kg",
-                "stock_available",
-                "preparation_time_min",
-                "carrier_capacity",
-                "weather",
-                "delivery_zone",
-                "customer_type",
-            ],
-            metrics=metrics,
-            trained_at=datetime.now(timezone.utc),
-        )
-        self.model_repository.save(self.model_pipeline, model_card)
-        logger.info(
-            "Modèle sauvegardé au format joblib (path=%s, run_id=%s)",
-            self._settings.model_path,
-            run_id,
-        )
+        Le modèle n'est écrit dans le `ModelRepository` (donc mis en service : l'API le
+        recharge) que s'il passe le contrôle qualité ; sinon `ModelRejectedError` est levée
+        et le modèle en service reste en place (ADR-0011).
+        """
+        with tracer.start_as_current_span("train_model") as span:
+            with tracer.start_as_current_span("load_training_data"):
+                logger.info("Récupération des données d'entraînement")
+                orders, labels = self.order_repository.get_training_data()
+            logger.info("Données prêtes (commandes=%d, labels=%d)", len(orders), len(labels))
+            span.set_attribute("training.orders", len(orders))
+            run_id, metrics, y_pred, y_proba = self.model_trainer.train(orders, labels)
+
+            with tracer.start_as_current_span("quality_gate") as gate_span:
+                current_card = self.model_repository.load_card()
+                failure = check_model_quality(
+                    metrics,
+                    current_card.metrics if current_card else None,
+                    min_roc_auc=self._settings.model_min_roc_auc,
+                    max_roc_auc_drop=self._settings.model_max_roc_auc_drop,
+                )
+                gate_span.set_attribute("quality_gate.accepted", failure is None)
+            self.model_trainer.tag_run(run_id, "quality_gate", "rejected" if failure else "accepted")
+            if failure:
+                logger.warning("Modèle refusé par le contrôle qualité : %s (run_id=%s)", failure, run_id)
+                raise ModelRejectedError(failure)
+
+            model_card = ModelEntity(
+                project="livraison-express-lite",
+                model_version=self._settings.model_version,
+                model_type="LogisticRegression",
+                task="classification binaire",
+                target="express_eligible",
+                threshold=self._settings.model_threshold,
+                features=list(FEATURE_COLUMNS),
+                metrics=metrics,
+                trained_at=datetime.now(timezone.utc),
+                limitations=[
+                    "Label express_eligible dérivé d'une règle métier, pas observé (ADR-0006).",
+                ],
+            )
+            with tracer.start_as_current_span("save_model"):
+                self.model_repository.save(self.model_pipeline, model_card)
+            logger.info(
+                "Modèle publié au format joblib (path=%s, run_id=%s, roc_auc=%.3f)",
+                self._settings.model_path,
+                run_id,
+                metrics["roc_auc"],
+            )
         return run_id, metrics, y_pred, y_proba
-
-    def configure_logging(self, settings: Settings) -> None:
-        """On applique le LOG_LEVEL une seule fois."""
-        logging.basicConfig(
-            level=settings.log_level,
-            format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S",
-        )
-
-        logger.debug("Logging configuré avec le niveau %s", settings.log_level)
