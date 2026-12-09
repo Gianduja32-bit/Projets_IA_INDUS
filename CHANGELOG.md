@@ -22,6 +22,12 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
   - alertes et panneaux Grafana sur les refus d'accès et l'expiration des clés ;
   - Dependabot.
 
+- Temps réel (cours 6, [ADR 0012](docs/adr/0012-temps-reel-file-des-livraisons.md)), profil `streaming` :
+  - le publisher (`publish-orders`) envoie chaque nouvelle commande du jour, avec sa prédiction, dans la file quorum RabbitMQ `livraisons_du_jour` (messages persistants, confirmations, reprise par checkpoint) ;
+  - l'interface du logisticien (`logistician`, port 8090) affiche le tableau en direct (SSE), notifie les commandes express et permet de marquer une livraison préparée ;
+  - métriques, alertes `temps-reel` et rangée Grafana dédiées ; une trace Jaeger relie publisher, API et logisticien.
+- `OrderEntity.order_date` (facultatif, ignoré par le modèle) et lecture incrémentale des commandes (`get_orders_after`, `get_last_order_id`).
+
 ### Changed
 - La supervision (Prometheus, Grafana, Jaeger, node-exporter) fait partie de la pile de prod par défaut.
 - La documentation interactive (`/docs`) n'est plus servie quand `ENVIRONMENT=prod`.
@@ -30,6 +36,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 - Aucun mot de passe en clair dans `docker-compose.prod.yml`. **Migration** : lancez `./scripts/init-secrets.sh`, puis recréez les volumes (`docker compose -f docker-compose.prod.yml down -v`) pour que MongoDB, PostgreSQL et Grafana prennent les nouveaux mots de passe.
 - L'application ne crée plus d'index MongoDB : le schéma appartient à l'ERP, et l'application n'a que le droit de lecture.
 - Airflow est lié à `127.0.0.1`.
+- `scripts/init-secrets.sh` est idempotent : relancé après une mise à jour, il n'ajoute que les secrets manquants.
+- L'alerte `ModeleNonCharge` ne porte plus que sur l'API (`job="api"`).
 - La version du paquet est lue depuis `pyproject.toml` (`__version__`).
 
 ## [0.2.0] - 2026-11-17

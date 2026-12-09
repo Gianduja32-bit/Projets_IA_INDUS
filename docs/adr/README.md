@@ -28,3 +28,4 @@ conséquences. Chaque décision = un fichier numéroté, immuable une fois accep
 | [0009](0009-monitoring-traces.md) | Monitoring : traces (OpenTelemetry, Jaeger) | 7 | Accepté |
 | [0010](0010-monitoring-logs.md) | Monitoring : logs (JSON, ELK) | 7 | Accepté |
 | [0011](0011-monitoring-performance-ml.md) | Monitoring : performance du Machine Learning | 7 | Accepté |
+| [0012](0012-temps-reel-file-des-livraisons.md) | Temps réel : file des livraisons du jour (RabbitMQ) | 6 | Accepté |
