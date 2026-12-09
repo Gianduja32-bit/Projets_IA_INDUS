@@ -4,6 +4,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
 ### Added
 - Monitoring (cours 7, ADR 0008 à 0011) :
   - métriques Prometheus sur `GET /metrics` (SLI de l'API, modèle en service), node-exporter pour le matériel, règles d'alerte SLO (latence p95 < 0,2 s, disponibilité > 99,9 %) et tableau de bord Grafana provisionné ;
@@ -80,6 +82,7 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 ### Changed
 - Remplacement du package `express_delivery` par la correction du cours (`livraison_express_lite`).
 
-[Unreleased]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/releases/tag/v0.1.0
