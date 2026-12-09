@@ -19,10 +19,11 @@ conséquences. Chaque décision = un fichier numéroté, immuable une fois accep
 |----|-------|-------|--------|
 | [0001](0001-stockage-des-commandes.md) | Stockage des commandes | 1 | Accepté, précisé par 0006 |
 | [0002](0002-stockage-des-artefacts-de-modeles.md) | Stockage des artefacts de modèles | 1 | Accepté |
-| [0003](0003-plateforme-de-deploiement.md) | Plateforme de déploiement et sécurisation | 2 | Accepté |
+| [0003](0003-plateforme-de-deploiement.md) | Plateforme de déploiement et sécurisation | 2 | Accepté, complété par 0007 |
 | [0004](0004-cloud-on-premise-ou-local.md) | Cloud, on-premise ou local ? | 2 | Accepté |
 | [0005](0005-strategie-de-deploiement.md) | Stratégie de déploiement | 2 | Accepté, complété par 0011 |
 | [0006](0006-source-des-donnees-mongodb.md) | Source des données d'entraînement : MongoDB | 4 | Accepté |
+| [0007](0007-securite-acces-et-secrets.md) | Sécurité : entrées, sorties, accès aux données et secrets | 2 | Accepté |
 | [0008](0008-monitoring-metriques.md) | Monitoring : métriques (Prometheus, Grafana) | 7 | Accepté |
 | [0009](0009-monitoring-traces.md) | Monitoring : traces (OpenTelemetry, Jaeger) | 7 | Accepté |
 | [0010](0010-monitoring-logs.md) | Monitoring : logs (JSON, ELK) | 7 | Accepté |

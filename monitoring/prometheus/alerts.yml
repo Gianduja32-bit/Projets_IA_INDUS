@@ -116,3 +116,20 @@ groups:
           severity: avertissement
         annotations:
           summary: "Moins de 10 % d'espace disque libre sur l'hôte."
+
+  # Contrôle d'accès (ADR-0007).
+  - name: securite
+    rules:
+      - alert: CleApiBientotExpiree
+        expr: api_key_expiry_days < 7
+        labels:
+          severity: avertissement
+        annotations:
+          summary: "Clé d'API {{ $labels.name }} ({{ $labels.role }}) : {{ $value }} jour(s) avant expiration. La renouveler avec create-api-key."
+      - alert: EchecsAuthentificationEleves
+        expr: sum(rate(api_auth_failures_total[5m])) * 60 > 10
+        for: 5m
+        labels:
+          severity: avertissement
+        annotations:
+          summary: "Plus de 10 refus d'accès par minute : clé expirée encore utilisée ou tentative d'intrusion."

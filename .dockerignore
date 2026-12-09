@@ -23,3 +23,7 @@ CLAUDE.md
 .DS_Store
 erp_simulator
 docker-compose*.yml
+secrets
+deploy
+monitoring
+scripts

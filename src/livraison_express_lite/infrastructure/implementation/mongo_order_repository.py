@@ -25,9 +25,10 @@ class MongoOrderRepository(OrderRepository):
     """Commandes stockées dans une collection MongoDB, `order_id` unique."""
 
     def __init__(self, uri: str, database: str = "livraison_express", collection: str = "orders"):
+        # Pas de create_index ici : l'index unique sur `order_id` appartient à l'ERP, propriétaire
+        # du schéma. L'application n'a que le droit de lecture (utilisateur app_reader, ADR-0007).
         self._client: MongoClient[Any] = MongoClient(uri, serverSelectionTimeoutMS=5000)
         self._collection = self._client[database][collection]
-        self._collection.create_index("order_id", unique=True)
         logger.info("Connecté à MongoDB (base=%s, collection=%s)", database, collection)
 
     @staticmethod

@@ -25,3 +25,6 @@ artifacts/
 notebooks/artifacts/
 .ruff_cache/
 *.joblib
+
+# Secrets de prod (scripts/init-secrets.sh) : jamais versionnés
+secrets/

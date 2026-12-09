@@ -4,7 +4,8 @@
 python -m livraison_express_lite serve                      # démarre l'API
 python -m livraison_express_lite train                      # entraîne et sauvegarde le modèle
 python -m livraison_express_lite predict --file order.json  # prédiction en local, sans serveur
-python -m livraison_express_lite count                         # nombre de commandes disponibles
+python -m livraison_express_lite count                      # nombre de commandes disponibles
+python -m livraison_express_lite create-api-key --name erp --role user   # rotation des clés
 ```
 
 Pourquoi une CLI en plus de l'API ? Parce que toutes les opérations d'un projet ML ne
@@ -62,6 +63,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Afficher le nombre de commandes disponibles (utilisé par l'orchestrateur).",
     )
 
+    create_key = subcommands.add_parser(
+        "create-api-key",
+        help="Créer une clé d'API (rotation) ; la clé en clair est affichée une seule fois.",
+    )
+    create_key.add_argument("--name", required=True, help="Client qui utilisera la clé (ex. erp).")
+    create_key.add_argument("--role", required=True, choices=["admin", "user"])
+    create_key.add_argument(
+        "--days", type=int, default=90, help="Durée de validité (défaut : %(default)s jours)."
+    )
+    create_key.add_argument(
+        "--keys-file", default=None, help="Fichier des empreintes (défaut : API_KEYS_FILE)."
+    )
+
     predict = subcommands.add_parser(
         "predict",
         help="Prédire l'éligibilité d'une commande lue dans un fichier JSON.",
@@ -88,6 +102,8 @@ def main(argv: list[str] | None = None) -> int:
             return _train()
         if args.command == "count":
             return _count()
+        if args.command == "create-api-key":
+            return _create_api_key(args)
         if args.command == "predict":
             return _predict(args.file)
     except KeyboardInterrupt:
@@ -134,6 +150,19 @@ def _count() -> int:
     from .infrastructure.order_repository_factory import build_order_repository
 
     print(build_order_repository(Settings()).count())
+    return 0
+
+
+def _create_api_key(args: argparse.Namespace) -> int:
+    """Ajouter l'empreinte d'une nouvelle clé au fichier et afficher la clé sur stdout."""
+    from .api.security import add_api_key
+
+    keys_file = args.keys_file or Settings().api_keys_file
+    if not keys_file:
+        print("Indiquez --keys-file ou API_KEYS_FILE.", file=sys.stderr)
+        return 1
+    print(add_api_key(keys_file, args.name, args.role, args.days))
+    logger.info("Clé d'API créée (client=%s, rôle=%s, validité=%d jours)", args.name, args.role, args.days)
     return 0
 
 

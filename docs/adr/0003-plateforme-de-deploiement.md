@@ -1,6 +1,6 @@
 # ADR 0003 — Plateforme de déploiement et sécurisation
 
-- **Statut** : Accepté
+- **Statut** : Accepté, complété par [ADR 0007](0007-securite-acces-et-secrets.md)
 - **Date** : 2026-11-17
 - **Décideurs** : équipe projet `eligibilite-livraison-express`
 - **Code concerné** : `Dockerfile`, `docker-compose.test.yml`, `docker-compose.prod.yml`,
@@ -127,3 +127,15 @@ Légende : ✅ en place · 🔜 à faire.
 - Mettre en place le reverse proxy, le pare-feu, l'utilisateur MongoDB en lecture et la clé
   d'API.
 - Épingler les dépendances Python.
+
+## Note de mise à jour (2026-12-09)
+
+Les mesures 🔜 de la section « Sécurisation » sont en place, sauf HTTPS (à faire au passage au
+cloud) et le verrouillage des dépendances. Le détail est dans l'[ADR 0007](0007-securite-acces-et-secrets.md) :
+
+- reverse proxy nginx avec limitation de débit : seul port publié ;
+- clés d'API avec rôles, expiration à 90 jours et rotation ;
+- MongoDB authentifiée, avec un compte en lecture seule pour l'application ;
+- secrets Docker hors du dépôt ;
+- Airflow lié à `127.0.0.1` ;
+- veille Dependabot.
