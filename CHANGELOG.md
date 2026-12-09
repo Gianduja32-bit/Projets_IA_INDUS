@@ -13,11 +13,23 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 - Contrôle qualité avant publication d'un modèle : ROC AUC minimale et non-régression par rapport au modèle en service ; un modèle refusé n'est pas publié (code de sortie 3, tâche Airflow « skipped »).
 - Fiche du modèle (`model_card.json`) écrite à côté du modèle.
 - Alertes de dérive des prédictions et de modèle périmé.
+- Sécurité (cours 2, [ADR 0007](docs/adr/0007-securite-acces-et-secrets.md)) :
+  - clés d'API (`X-API-Key`) avec rôles `user` / `admin`, empreintes SHA-256, expiration à 90 jours et rotation à chaud (`create-api-key`) ;
+  - route `GET /model` (fiche du modèle, rôle admin) ;
+  - reverse proxy nginx avec limitation de débit ;
+  - MongoDB authentifiée (comptes `erp_writer` et `app_reader`) ;
+  - secrets Docker générés par `scripts/init-secrets.sh` ;
+  - alertes et panneaux Grafana sur les refus d'accès et l'expiration des clés ;
+  - Dependabot.
 
 ### Changed
 - La supervision (Prometheus, Grafana, Jaeger, node-exporter) fait partie de la pile de prod par défaut.
 - La documentation interactive (`/docs`) n'est plus servie quand `ENVIRONMENT=prod`.
 - `mlflow-skinny` est épinglé (3.16.1) pour rester compatible avec le serveur MLflow.
+- En prod, l'API n'est plus publiée directement : elle passe par le proxy (`API_PORT`). Elle refuse de démarrer sans `API_KEYS_FILE`.
+- Aucun mot de passe en clair dans `docker-compose.prod.yml`. **Migration** : lancez `./scripts/init-secrets.sh`, puis recréez les volumes (`docker compose -f docker-compose.prod.yml down -v`) pour que MongoDB, PostgreSQL et Grafana prennent les nouveaux mots de passe.
+- L'application ne crée plus d'index MongoDB : le schéma appartient à l'ERP, et l'application n'a que le droit de lecture.
+- Airflow est lié à `127.0.0.1`.
 - La version du paquet est lue depuis `pyproject.toml` (`__version__`).
 
 ## [0.2.0] - 2026-11-17
