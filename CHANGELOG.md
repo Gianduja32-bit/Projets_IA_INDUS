@@ -27,6 +27,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
   - l'interface du logisticien (`logistician`, port 8090) affiche le tableau en direct (SSE), notifie les commandes express et permet de marquer une livraison préparée ;
   - métriques, alertes `temps-reel` et rangée Grafana dédiées ; une trace Jaeger relie publisher, API et logisticien.
 - `OrderEntity.order_date` (facultatif, ignoré par le modèle) et lecture incrémentale des commandes (`get_orders_after`, `get_last_order_id`).
+- CI ([docs/ci-cd.md](docs/ci-cd.md), schémas du pipeline du code et du modèle) :
+  - job `etl` : test du pipeline de données sur de vrais MongoDB et RabbitMQ (ERP → qualité des données → entraînement contrôlé → prédiction) ;
+  - job `docker` : tests dans l'image, image de production, validation des fichiers compose.
 
 ### Changed
 - La supervision (Prometheus, Grafana, Jaeger, node-exporter) fait partie de la pile de prod par défaut.
@@ -38,6 +41,7 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 - Airflow est lié à `127.0.0.1`.
 - `scripts/init-secrets.sh` est idempotent : relancé après une mise à jour, il n'ajoute que les secrets manquants.
 - L'alerte `ModeleNonCharge` ne porte plus que sur l'API (`job="api"`).
+- `pika` est épinglé `<2` : `BlockingConnection`, l'API du cours, est supprimée en pika 2.0.
 - La version du paquet est lue depuis `pyproject.toml` (`__version__`).
 
 ## [0.2.0] - 2026-11-17

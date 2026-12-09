@@ -165,3 +165,6 @@ flowchart LR
 - Ajouter une file de rejets (*dead-letter exchange*) pour analyser les messages illisibles.
 - Gérer plusieurs entrepôts avec une file par zone de livraison et plusieurs consommateurs.
 - Authentifier le logisticien (SSO de l'entreprise) avant toute exposition hors du poste.
+- Migrer vers `pika.Connection` (thread-safe, pika 1.5). `BlockingConnection`, l'API du
+  cours, est dépréciée et sera supprimée en pika 2.0 : la dépendance est épinglée `<2`
+  d'ici là.
