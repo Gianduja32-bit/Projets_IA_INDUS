@@ -95,10 +95,17 @@ ne change pas : il lit des fichiers dans `/run/secrets/`, quelle que soit leur o
 - Chaque client reçoit sa propre clé (`erp`, `publisher`, `admin`), générée par
   `secrets.token_urlsafe(32)` (256 bits).
 - Le serveur ne stocke que l'**empreinte SHA-256** de la clé, avec son nom, son rôle et sa
-  date d'expiration (`secrets/api_keys.json`). Une fuite de ce fichier ne révèle aucune clé.
+  date d'expiration (`secrets/api-keys/api_keys.json`). Une fuite de ce fichier ne révèle
+  aucune clé.
 - **Expiration à 90 jours.** Pour la rotation, `create-api-key` ajoute une nouvelle clé sans
   supprimer l'ancienne. L'API relit le fichier dès qu'il change, sans redémarrage. Le client
   bascule sur la nouvelle clé, et l'ancienne cesse de fonctionner à sa date d'expiration.
+  Retirer une ligne du fichier **révoque** la clé immédiatement.
+- Le fichier est monté avec son **dossier** (`./secrets/api-keys:/run/api-keys:ro`), et non
+  comme un secret Docker. Un fichier monté seul reste figé sur sa version de départ : le
+  remplacement atomique fait par `create-api-key` y apparaissait tronqué, et la rotation
+  échouait. L'API garde aussi les clés connues si le fichier devient illisible, au lieu de
+  répondre 500. Rotation et révocation à chaud ont été vérifiées dans Docker.
 - Les réponses distinguent 401 (clé absente, inconnue ou expirée) et 403 (rôle insuffisant).
 - **Supervision** (ADR 0008) :
   - `api_auth_failures_total{reason}` compte les refus ;
@@ -137,7 +144,7 @@ connexion et les clés d'API dans `./secrets/`.
 | `order_repository_url` (compte `app_reader`) | trainer, orchestrator |
 | `erp_mongo_uri`, `erp_postgres_dsn` | erp-simulator |
 | `postgres_password` | postgres |
-| `api_keys` (empreintes) | api |
+| `secrets/api-keys/` (empreintes, dossier monté en lecture seule) | api |
 | `grafana_admin_password` | grafana |
 | `rabbitmq_conf` (compte du broker) | rabbitmq |
 | `rabbitmq_url` | publisher, logistician (ADR 0012) |

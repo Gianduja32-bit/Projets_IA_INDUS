@@ -6,6 +6,13 @@ from datetime import date, datetime
 
 @dataclass(frozen=True)
 class OrderEntity:
+    """Une commande de l'ERP, telle que l'application la manipule.
+
+    C'est aussi le corps attendu par `POST /predict` (validé par FastAPI). Les variables du
+    modèle sont listées dans `FEATURE_COLUMNS` ; `order_id` et `order_date` servent à
+    identifier et dater la commande, jamais à prédire.
+    """
+
     hour: int
     day_of_week: int
     weekend: int

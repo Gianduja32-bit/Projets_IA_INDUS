@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Awaitable, Callable
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
@@ -12,6 +13,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from .. import __version__
 from ..config import Settings
 from ..core.core import Core
+from ..core.learning.ml_predict import MLPredict
 from ..domain.entities import ModelEntity, OrderEntity, PredictionEntity
 from ..observability.metrics import (
     HTTP_LATENCY,
@@ -31,7 +33,7 @@ access_logger = logging.getLogger("livraison_express_lite.access")
 _QUIET_ROUTES = {"/health", "/health/ready", "/metrics"}
 
 
-def _current_predict_service(request: Request):
+def _current_predict_service(request: Request) -> MLPredict | None:
     """Service de prédiction à jour : suit un modèle réentraîné sans redémarrer l'API."""
     core = request.app.state.core
     if core is None:
@@ -81,7 +83,9 @@ def create_app() -> FastAPI:
         logger.warning("Contrôle d'accès désactivé (API_KEYS_FILE vide) : développement seulement")
 
     @api.middleware("http")
-    async def observe_requests(request: Request, call_next):
+    async def observe_requests(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
         """Mesurer chaque requête (métriques SLI), la journaliser et renvoyer son `trace_id`."""
         started_at = time.perf_counter()
         status_code = 500
@@ -117,8 +121,9 @@ def create_app() -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @api.get("/health/ready")
-    def health_ready(request: Request):
+    @api.get("/health/ready", response_model=None)  # dict ou réponse 503
+    def health_ready(request: Request) -> dict[str, str] | JSONResponse:
+        """Prêt si un modèle est chargé ; 503 sinon (le proxy et Docker attendent)."""
         if _current_predict_service(request) is None:
             return JSONResponse(
                 status_code=503,

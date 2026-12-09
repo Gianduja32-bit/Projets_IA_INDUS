@@ -1,22 +1,58 @@
 # livraison-express-lite
 
-Prédit si une commande est **éligible à la livraison express** (classification binaire, régression logistique) et expose le modèle via une API FastAPI. Projet du cours *Industrialisation de l'IA dans le cloud* (YNOV Toulouse, M2 Data & IA).
+Prédit si une commande est **éligible à la livraison express** (classification binaire, régression logistique) et sert le modèle par une API FastAPI. Le projet couvre toute la chaîne d'industrialisation :
 
-## Fonctionnement en bref
+- données de l'ERP dans MongoDB ;
+- entraînement contrôlé et réentraînement orchestré ;
+- API sécurisée ;
+- supervision (métriques, traces, logs) ;
+- flux temps réel pour le logisticien.
 
-```text
-commande JSON ──> OrderEntity ──> pipeline scikit-learn ──> probabilité ──> seuil ──> oui / non
+Projet du cours *Industrialisation de l'IA dans le cloud* (YNOV Toulouse, M2 Data & IA).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph sources[Données]
+        erp[ERP<br/>PostgreSQL] -->|ETL| mongo[(MongoDB<br/>base analytique)]
+    end
+    subgraph ml[Machine Learning]
+        airflow[Airflow<br/>réentraînement] --> trainer[trainer<br/>contrôle qualité]
+        trainer --> mlflow[(MLflow<br/>runs)]
+        trainer --> model[(volume /data<br/>modèle + fiche)]
+    end
+    subgraph service[Service de prédiction]
+        proxy[nginx<br/>limitation de débit] --> api[API FastAPI<br/>clés d'API, rôles]
+    end
+    subgraph temps_reel[Temps réel]
+        publisher[publisher] --> rabbit[[RabbitMQ<br/>livraisons_du_jour]] --> logisticien[interface<br/>du logisticien]
+    end
+    subgraph supervision[Supervision]
+        prometheus[Prometheus<br/>alertes] --> grafana[Grafana]
+        jaeger[Jaeger<br/>traces]
+        elk[Logstash, Elasticsearch<br/>Kibana : logs]
+    end
+    mongo --> trainer
+    mongo --> publisher
+    model --> api
+    client[ERP / clients] -->|X-API-Key| proxy
+    publisher -->|POST /predict| api
+    api -.-> prometheus
+    api -.-> jaeger
+    api -.-> elk
 ```
 
-L'entraînement (`train`) est un job ; l'API (`serve`) charge un modèle déjà entraîné. Détails : [ARCHITECTURE-livraison-express-lite.md](ARCHITECTURE-livraison-express-lite.md). Décisions d'architecture (plateforme, cloud, stratégie de déploiement, base de données) : [docs/adr/](docs/adr/README.md).
+- L'entraînement est un **job**. L'API recharge le nouveau modèle sans redémarrer, et seulement s'il passe le contrôle qualité.
+- Conception du code : [ARCHITECTURE-livraison-express-lite.md](ARCHITECTURE-livraison-express-lite.md).
+- Décisions d'architecture : [docs/adr/](docs/adr/README.md), de 0001 à 0012.
+- Pipeline CI/CD : [docs/ci-cd.md](docs/ci-cd.md).
 
 ## Démarrage rapide
 
-### Avec Docker (recommandé)
+### Environnement de test (éphémère)
 
-Les commandes viennent de **MongoDB**, la base analytique alimentée par l'ERP ([ADR 0006](docs/adr/0006-source-des-donnees-mongodb.md)).
-
-**Environnement de test** : tout est éphémère. MongoDB est en mémoire, remplie avec 2000 commandes ERP, puis le modèle est entraîné sur ces données et l'API démarre.
+MongoDB en mémoire est remplie avec 2 000 commandes de l'ERP. Le modèle est entraîné puis l'API démarre, sans contrôle d'accès.
 
 ```bash
 docker compose -f docker-compose.test.yml up --build -d
@@ -25,58 +61,136 @@ curl -X POST localhost:8001/predict -H "Content-Type: application/json" -d @orde
 docker compose -f docker-compose.test.yml down -v
 ```
 
-**Environnement de prod** : MongoDB persistante, API toujours démarrée, réentraînement orchestré par Airflow.
+### Environnement de prod
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build                 # MongoDB + API (503 tant qu'il n'y a pas de modèle)
-docker compose -f docker-compose.prod.yml --profile orchestrator up -d  # + Airflow : http://localhost:8080
-docker compose -f docker-compose.prod.yml --profile erp up -d           # + ERP simulé qui alimente MongoDB (démo)
-docker compose -f docker-compose.prod.yml --profile train up trainer    # entraînement manuel, sans Airflow
+./scripts/init-secrets.sh                                                   # 1. secrets dans ./secrets/ (une fois)
+docker compose -f docker-compose.prod.yml up -d --build                     # 2. MongoDB, API, proxy, supervision
+docker compose -f docker-compose.prod.yml --profile erp up -d               # 3. ERP simulé qui alimente MongoDB (démo)
+docker compose -f docker-compose.prod.yml --profile train up trainer        # 4. premier entraînement
+curl -X POST localhost:8000/predict -H "X-API-Key: $(cat secrets/clients/erp.key)" \
+     -H "Content-Type: application/json" -d @order.json
 ```
 
-Le mot de passe d'Airflow (utilisateur `admin`) est affiché dans les logs : `docker compose -f docker-compose.prod.yml logs orchestrator | grep -i password`.
-Les ports sont modifiables : `API_PORT`, `AIRFLOW_PORT`.
+`init-secrets.sh` génère les mots de passe (MongoDB, PostgreSQL, RabbitMQ, Grafana) et les clés d'API (`secrets/clients/*.key`). Ce dossier n'est jamais versionné. Relancé après une mise à jour, le script n'ajoute que les secrets manquants.
 
-**Réentraînement** : le DAG `retrain_livraison_express` ([orchestrator/dags/](orchestrator/dags/retrain_livraison_express.py)) compte les commandes toutes les heures (`RETRAIN_SCHEDULE`) et réentraîne dès que `MIN_NEW_ORDERS` nouvelles commandes sont arrivées. L'API recharge le nouveau modèle toute seule, sans redémarrage.
+Les profils s'ajoutent à la pile de base :
 
-### En local
+| Profil | Ajoute | Commande |
+|---|---|---|
+| `erp` | ERP simulé (PostgreSQL + écriture dans MongoDB) | `--profile erp up -d` |
+| `train` | entraînement manuel | `--profile train up trainer` |
+| `orchestrator` | Airflow : réentraînement dès `MIN_NEW_ORDERS` nouvelles commandes | `--profile orchestrator up -d` |
+| `streaming` | RabbitMQ, publisher, interface du logisticien | `--profile streaming up -d` |
+| `logs` | Logstash, Elasticsearch, Kibana (~2,5 Go de RAM) | `--profile logs up -d` |
+| `mlflow` | interface MLflow (historique des entraînements) | `--profile mlflow up -d` |
+
+### Adresses
+
+Seul le proxy de l'API est publié. Les interfaces d'administration sont liées à `127.0.0.1`.
+
+| Service | Adresse | Accès |
+|---|---|---|
+| API (via nginx) | http://localhost:8000 (`API_PORT`) | en-tête `X-API-Key` |
+| Grafana | http://localhost:3000 | `admin` / `secrets/grafana_admin_password` |
+| Prometheus | http://localhost:9090 | — |
+| Jaeger | http://localhost:16686 | — |
+| Interface du logisticien | http://localhost:8090 | profil `streaming` |
+| RabbitMQ | http://localhost:15672 | `livraison` / mot de passe dans `secrets/rabbitmq.conf` |
+| Kibana | http://localhost:5601 | profil `logs` |
+| MLflow | http://localhost:5500 | profil `mlflow` |
+| Airflow | http://localhost:8080 | `admin` / mot de passe dans les logs du service `orchestrator` |
+
+### En local, sans Docker
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-python -m livraison_express_lite train          # sur le jeu synthétique en mémoire (ORDER_REPOSITORY_URL=memory://)
+python -m livraison_express_lite train          # jeu synthétique en mémoire (ORDER_REPOSITORY_URL=memory://)
 python -m livraison_express_lite predict --file order.json
-python -m livraison_express_lite serve          # http://127.0.0.1:8000/docs
+python -m livraison_express_lite serve          # http://127.0.0.1:8000/docs (pas de clé hors prod)
 ```
-
-Pour s'entraîner sur MongoDB en local : `ORDER_REPOSITORY_URL=mongodb://localhost:27017 python -m livraison_express_lite train`.
 
 ## API
 
-| Endpoint | Rôle | Erreur |
-|---|---|---|
-| `GET /health` | le processus répond | — |
-| `GET /health/ready` | le modèle est chargé | 503 si absent |
-| `POST /predict` | prédit une commande | 503 si modèle absent |
+| Route | Accès | Rôle | Réponses |
+|---|---|---|---|
+| `GET /health` | public | le processus répond (sonde de vie) | 200 |
+| `GET /health/ready` | public | un modèle est chargé (sonde de disponibilité) | 200, 503 |
+| `POST /predict` | rôles `user`, `admin` | prédit une commande ; en-tête `X-Trace-Id` en retour | 200, 401, 403, 422, 429, 503 |
+| `GET /model` | rôle `admin` | fiche du modèle en service (version, métriques, date) | 200, 401, 403, 404 |
+| `GET /metrics` | réseau interne | métriques Prometheus (bloqué par le proxy) | 200 |
 
-## Configuration
+Clés d'API : empreintes SHA-256, expiration à 90 jours, rotation et révocation sans redémarrage ([SECURITY.md](SECURITY.md), [ADR 0007](docs/adr/0007-securite-acces-et-secrets.md)). `/docs` n'est pas servi en prod.
 
-Variables d'environnement (ou fichier `.env`, voir [.env.example](.env.example)) : `ORDER_REPOSITORY_URL`, `MODEL_PATH`, `MODEL_THRESHOLD`, `MODEL_VERSION`, `LOG_LEVEL`, `RANDOM_SEED`. Aucun secret n'est stocké dans l'image Docker.
+## Temps réel : livraisons du jour
 
-## Qualité
+```bash
+BATCH_SIZE=2 INTERVAL_SECONDS=5 docker compose -f docker-compose.prod.yml --profile erp --profile streaming up -d
+```
+
+Ouvrir ensuite http://localhost:8090. `BATCH_SIZE` et `INTERVAL_SECONDS` ralentissent l'ERP simulé à 2 commandes toutes les 5 s, un rythme lisible à l'écran.
+
+- Le publisher envoie chaque nouvelle commande du jour, avec sa prédiction, dans une file RabbitMQ durable.
+- L'interface du logisticien :
+  - affiche les livraisons en direct ;
+  - met en évidence les commandes express et les notifie ;
+  - permet de marquer une livraison préparée.
+- Aucune commande n'est perdue si un composant redémarre ([ADR 0012](docs/adr/0012-temps-reel-file-des-livraisons.md)).
+
+## Supervision : d'une alerte à la cause
+
+1. **Grafana**, sur le tableau de bord « livraison-express » :
+   - SLO de `/predict` : latence p95 < 0,2 s, disponibilité > 99,9 % ;
+   - modèle en service, sécurité, temps réel, matériel ;
+   - alertes en cours.
+2. **Jaeger** : chaque réponse de l'API porte un en-tête `X-Trace-Id`. La trace montre où le temps est passé (API, modèle, MongoDB), ou suit une commande de bout en bout, du publisher jusqu'au logisticien.
+3. **Kibana** (profil `logs`) : filtrer `trace_id : <identifiant>` retrouve les logs JSON de la requête.
+
+Les choix et les seuils sont décrits dans les ADR [0008](docs/adr/0008-monitoring-metriques.md) (métriques), [0009](docs/adr/0009-monitoring-traces.md) (traces), [0010](docs/adr/0010-monitoring-logs.md) (logs) et [0011](docs/adr/0011-monitoring-performance-ml.md) (performance du ML).
+
+## Versions
+
+L'application suit [SemVer](https://semver.org/lang/fr/). L'historique est dans [CHANGELOG.md](CHANGELOG.md). Chaque release publie l'image `ghcr.io/gianduja32-bit/projets_ia_indus:X.Y.Z` (`APP_VERSION`).
+
+| Composant | Version |
+|---|---|
+| Python (image) | 3.13 (CI : 3.12 et 3.13) |
+| FastAPI / scikit-learn / pydantic | validé avec 0.142 / 1.9 / 2.13 |
+| MLflow (`mlflow-skinny` et serveur) | 3.16.1 (épinglé) |
+| pika (client RabbitMQ) | 1.x (`<2`) |
+| MongoDB / PostgreSQL | 8 / 17 |
+| Airflow | 2.10.5 |
+| RabbitMQ | 4.4 |
+| nginx (non root) | 1.30 |
+| Prometheus / node-exporter / Grafana | 3.16.0 / 1.13.1 / 13.3.3 |
+| Jaeger | 2.20.0 (dernière version compatible avec la source de données Grafana) |
+| Elasticsearch / Logstash / Kibana | 9.5.7 |
+
+## Qualité et CI/CD
 
 ```bash
 ruff check src tests
-pytest
+pytest                                  # tests unitaires ; les tests d'intégration demandent MongoDB et RabbitMQ
 ```
 
-La CI GitHub Actions exécute ces deux commandes à chaque push et pull request.
+La CI GitHub Actions exécute à chaque push et pull request trois jobs ([docs/ci-cd.md](docs/ci-cd.md)) :
 
-## Versions et contribution
+- lint et tests (Python 3.12 et 3.13) ;
+- pipeline de données sur de vrais MongoDB et RabbitMQ (ERP → qualité des données → entraînement contrôlé → prédiction) ;
+- tests dans l'image Docker.
 
-- Versionnement [SemVer](https://semver.org/lang/fr/), journal des changements dans [CHANGELOG.md](CHANGELOG.md).
-- Organisation des branches (GitFlow) et conventions : [CONTRIBUTING.md](CONTRIBUTING.md).
-- Signalement d'une faille : [SECURITY.md](SECURITY.md). Code de conduite : [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+Une GitHub Release publie l'image sur GHCR.
+
+## Documentation
+
+| Document | Contenu |
+|---|---|
+| [ARCHITECTURE-livraison-express-lite.md](ARCHITECTURE-livraison-express-lite.md) | couches, objets métier, pipeline ML, API, limites |
+| [docs/adr/](docs/adr/README.md) | décisions d'architecture (stockage, déploiement, sécurité, monitoring, temps réel) |
+| [docs/ci-cd.md](docs/ci-cd.md) | environnements, pipeline du code et du modèle, déploiement, retour arrière |
+| [SECURITY.md](SECURITY.md) | politique de sécurité, rotation des clés |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | GitFlow, Conventional Commits, pull requests |
 
 ## Licence
 

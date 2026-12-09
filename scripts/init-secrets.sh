@@ -17,12 +17,12 @@
 #   postgres_password, erp_postgres_dsn  base PostgreSQL de l'ERP simulé (profil erp)
 #   rabbitmq.conf, rabbitmq_url  compte du broker RabbitMQ et URL AMQP des clients (profil streaming)
 #   grafana_admin_password mot de passe de l'utilisateur admin de Grafana
-#   api_keys.json          empreintes SHA-256 des clés d'API (lu par l'API)
+#   api-keys/api_keys.json empreintes SHA-256 des clés d'API (dossier monté dans l'API)
 #   clients/<nom>.key      clés d'API en clair, à remettre à chaque client (erp, admin, publisher)
 #
 # Rotation d'une clé d'API (90 jours) :
 #   .venv/bin/python -m livraison_express_lite create-api-key --name erp --role user \
-#     --keys-file secrets/api_keys.json > secrets/clients/erp.key
+#     --keys-file secrets/api-keys/api_keys.json > secrets/clients/erp.key
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -48,9 +48,18 @@ missing() {
   return 1
 }
 
-mkdir -p "$DIR/clients"
+KEYS_FILE="$DIR/api-keys/api_keys.json"
+
+mkdir -p "$DIR/clients" "$DIR/api-keys"
 chmod 700 "$DIR" "$DIR/clients"   # privé sur l'hôte ; les conteneurs reçoivent les fichiers un à un
+chmod 755 "$DIR/api-keys"         # empreintes seulement : lisible par l'utilisateur de l'API
 echo "Secrets créés dans $DIR/ :"
+
+# Ancien emplacement du fichier d'empreintes : il est désormais monté avec son dossier.
+if [ -e "$DIR/api_keys.json" ] && [ ! -e "$KEYS_FILE" ]; then
+  mv "$DIR/api_keys.json" "$KEYS_FILE"
+  echo "  ~ api_keys.json déplacé dans $DIR/api-keys/"
+fi
 
 if missing mongo_root_password mongo_app_password mongo_erp_password order_repository_url erp_mongo_uri; then
   app_password=$(random)
@@ -86,7 +95,7 @@ for client in "erp user" "admin admin" "publisher user"; do
   set -- $client
   if missing "clients/$1.key"; then
     "$PYTHON" -m livraison_express_lite create-api-key \
-      --name "$1" --role "$2" --keys-file "$DIR/api_keys.json" > "$DIR/clients/$1.key" 2>/dev/null
+      --name "$1" --role "$2" --keys-file "$KEYS_FILE" > "$DIR/clients/$1.key" 2>/dev/null
   fi
 done
 

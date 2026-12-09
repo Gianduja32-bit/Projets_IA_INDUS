@@ -8,6 +8,7 @@ import mlflow
 import mlflow.sklearn
 from opentelemetry import trace
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, roc_auc_score
+from sklearn.pipeline import Pipeline
 
 from ...config import Settings
 from ...domain.entities import OrderEntity
@@ -27,7 +28,7 @@ class MLTrainer:
     c'est le suivi de la performance du modèle dans le temps (ADR-0011).
     """
 
-    def __init__(self, model_pipeline=None):
+    def __init__(self, model_pipeline: Pipeline | None = None) -> None:
         mlflow.set_experiment("livraison-express")
         self.model_pipeline = model_pipeline or MLPipeline().get_model_pipeline()
         logger.debug("MLTrainer initialisé (expérience=livraison-express)")

@@ -81,17 +81,18 @@ services:
       OTEL_SERVICE_NAME: livraison-api
       LOG_FILE: /var/log/livraison/api.log
       # Empreintes des clés d'API (rôles admin / user), relues à chaud après une rotation.
-      API_KEYS_FILE: /run/secrets/api_keys
+      API_KEYS_FILE: /run/api-keys/api_keys.json
       # Seul le proxy joint l'API : on lui fait confiance pour l'adresse IP réelle du client.
       FORWARDED_ALLOW_IPS: "*"
-    secrets:
-      - api_keys
     # Aucun port publié : tout passe par le proxy. Prometheus lit /metrics sur le réseau interne.
     expose:
       - "8000"
     volumes:
       - model_data:/data:ro
       - app_logs:/var/log/livraison
+      # Le dossier (pas le fichier seul, qui resterait figé) : une rotation de clé faite sur
+      # l'hôte par create-api-key est vue tout de suite. Il ne contient que des empreintes.
+      - ./secrets/api-keys:/run/api-keys:ro
     restart: unless-stopped
     deploy:
       resources:
@@ -476,8 +477,6 @@ secrets:
     file: ./secrets/postgres_password
   erp_postgres_dsn:
     file: ./secrets/erp_postgres_dsn
-  api_keys:
-    file: ./secrets/api_keys.json
   grafana_admin_password:
     file: ./secrets/grafana_admin_password
   rabbitmq_conf:

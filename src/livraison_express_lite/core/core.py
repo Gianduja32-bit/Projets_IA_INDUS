@@ -57,7 +57,7 @@ class Core:
     model_card: ModelEntity | None
 
     # Singleton
-    def __new__(cls, load_model: bool = False):
+    def __new__(cls, load_model: bool = False) -> "Core":
         if cls._instance is None:
             cls._instance = super(Core, cls).__new__(cls)
             cls._settings = Settings()
@@ -148,7 +148,7 @@ class Core:
         """Fiche du modèle en service (version, métriques, date d'entraînement)."""
         return self.model_card
 
-    def train_model(self):
+    def train_model(self) -> None:
         """Entraîner, contrôler la qualité puis publier le modèle (job `train`).
 
         Le modèle n'est écrit dans le `ModelRepository` (donc mis en service : l'API le

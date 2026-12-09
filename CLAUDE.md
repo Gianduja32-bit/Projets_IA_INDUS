@@ -14,10 +14,15 @@ Always use `.venv/bin/python`.
 .venv/bin/python -m ruff check src tests
 .venv/bin/python -m livraison_express_lite train                      # train + save to notebooks/artifacts/
 .venv/bin/python -m livraison_express_lite predict --file order.json
-.venv/bin/python -m livraison_express_lite serve                      # FastAPI: /health, /health/ready, /predict
+.venv/bin/python -m livraison_express_lite serve                      # FastAPI: /health, /health/ready, /predict, /model, /metrics
+.venv/bin/python -m livraison_express_lite create-api-key --name erp --role user --keys-file secrets/api-keys/api_keys.json
+.venv/bin/python -m livraison_express_lite publish-orders             # streaming: MongoDB -> /predict -> RabbitMQ
+.venv/bin/python -m livraison_express_lite logistician                # streaming: logistician web UI (port 8090)
 ```
 
-Docker: `API_PORT=8001 docker compose -f docker-compose.test.yml up --build` (host port 8000 is used by Airbyte on this machine); `docker-compose.prod.yml` has profiles `train`, `orchestrator` (Airflow, `AIRFLOW_PORT=8081`), `erp` (simulated ERP). `docker build --target test .` runs pytest in the image. The image is multi-stage (runtime is non-root, read-only, no `.env`, no model: training is a job writing to the shared `/data` volume).
+Integration tests (`pytest -m integration`, `tests/test_integration_pipeline.py`) need `MONGO_TEST_URI` and `RABBITMQ_TEST_URL`; they are skipped otherwise and run in the CI `etl` job.
+
+Docker: `API_PORT=8001 docker compose -f docker-compose.test.yml up --build` (host port 8000 is used by Airbyte on this machine). Prod: run `./scripts/init-secrets.sh` first (idempotent, writes git-ignored `secrets/`), then `API_PORT=8001 docker compose -f docker-compose.prod.yml up -d --build`. The base prod stack is MongoDB (auth), API behind the nginx proxy (only published port, `X-API-Key` required), Prometheus, Grafana, Jaeger, node-exporter; profiles: `train`, `orchestrator` (Airflow), `erp` (simulated ERP), `streaming` (RabbitMQ, publisher, logistician UI on 8090), `logs` (ELK, heavy), `mlflow` (UI on 5500). Admin UIs bind to 127.0.0.1. Enabling Mongo auth on an existing volume needs `down -v` (init scripts run on empty volumes only). `docker build --target test .` runs pytest in the image. The image is multi-stage (runtime is non-root, read-only, no `.env`, no model: training is a job writing to the shared `/data` volume).
 
 Data: orders come from MongoDB (ADR-0006) via `ORDER_REPOSITORY_URL`; the ERP provides no label, `domain/eligibility_rule.py` derives it. `erp_simulator/` is the course's external ERP, not part of the app.
 
@@ -27,11 +32,12 @@ GitFlow (see CONTRIBUTING.md): `main` = tagged releases, `develop` = integration
 
 ## Architecture
 
-See `ARCHITECTURE-livraison-express-lite.md`. Layers: `domain` (entities) → `core/learning` (pipeline, trainer, predictor, feature contract) → `infrastructure` (repository ABCs + `implementation/dev`) → `api` / `cli`; `core/core.py` is the composition root; `config.py` uses pydantic-settings (`.env`, see `.env.example`).
+See `ARCHITECTURE-livraison-express-lite.md`, ADRs in `docs/adr/` (0001–0012) and `docs/ci-cd.md`. Layers: `domain` (entities) → `core/learning` (pipeline, trainer, predictor, quality gate, feature contract) → `infrastructure` (repository ABCs, Mongo + dev implementations) → `api` (FastAPI + `security.py`) / `cli`; cross-cutting `observability/` (metrics, OTel tracing, JSON logs) and `streaming/` (RabbitMQ publisher, logistician UI); `core/core.py` is the composition root; `config.py` uses pydantic-settings (env > `.env` > `/run/secrets`, see `.env.example`).
 
 ## Conventions
 
 - French docstrings/comments, English identifiers. Imports are `livraison_express_lite...` (never `src...`).
 - `order_feature.py` (`FEATURE_COLUMNS`) is the feature contract; do not hardcode column lists elsewhere.
 - MLflow model logging uses `serialization_format="cloudpickle"` (skops rejects `numpy.dtype`).
-- Known limits (documented in the architecture doc): `Core` is a singleton, orders are in memory.
+- `train` exits with code 3 when the quality gate rejects the model (the served model is kept; Airflow marks the task skipped).
+- Known limits (documented in the architecture doc): `Core` is a singleton; the logistician board lives in memory; no model registry yet.
