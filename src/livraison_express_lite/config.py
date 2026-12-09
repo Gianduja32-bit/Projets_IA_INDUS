@@ -69,3 +69,7 @@ class Settings(BaseSettings):
     otel_service_name: str = "livraison-express-lite"
     # Collecteur OTLP/HTTP, ex. http://jaeger:4318 ; vide = traces désactivées.
     otel_exporter_otlp_endpoint: str = ""
+
+    # --- Sécurité (ADR-0007) ---
+    # Fichier des empreintes de clés d'API (secret Docker) ; vide = contrôle d'accès désactivé.
+    api_keys_file: str = ""

@@ -947,7 +947,7 @@
     },
     {
       "type": "row",
-      "title": "Matériel : hôte Docker et processus de l'API",
+      "title": "Sécurité : accès à l'API",
       "id": 18,
       "collapsed": false,
       "gridPos": {
@@ -960,8 +960,138 @@
     },
     {
       "type": "timeseries",
-      "title": "CPU de l'hôte",
+      "title": "Requêtes refusées (par minute)",
       "id": 19,
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 33
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (reason) (rate(api_auth_failures_total[5m])) * 60",
+          "legendFormat": "{{reason}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Jours avant expiration des clés d'API",
+      "id": 20,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 33
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "api_key_expiry_days",
+          "legendFormat": "{{name}} ({{role}})",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "d",
+          "min": 0,
+          "max": 90,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 7
+              },
+              {
+                "color": "green",
+                "value": 30
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Matériel : hôte Docker et processus de l'API",
+      "id": 21,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU de l'hôte",
+      "id": 22,
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -971,7 +1101,7 @@
         "h": 7,
         "w": 6,
         "x": 0,
-        "y": 33
+        "y": 41
       },
       "targets": [
         {
@@ -1027,7 +1157,7 @@
     {
       "type": "timeseries",
       "title": "Mémoire de l'hôte",
-      "id": 20,
+      "id": 23,
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1037,7 +1167,7 @@
         "h": 7,
         "w": 6,
         "x": 6,
-        "y": 33
+        "y": 41
       },
       "targets": [
         {
@@ -1093,7 +1223,7 @@
     {
       "type": "timeseries",
       "title": "Disque (lecture / écriture)",
-      "id": 21,
+      "id": 24,
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1103,7 +1233,7 @@
         "h": 7,
         "w": 6,
         "x": 12,
-        "y": 33
+        "y": 41
       },
       "targets": [
         {
@@ -1152,7 +1282,7 @@
     {
       "type": "timeseries",
       "title": "Réseau (reçu / émis)",
-      "id": 22,
+      "id": 25,
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1162,7 +1292,7 @@
         "h": 7,
         "w": 6,
         "x": 18,
-        "y": 33
+        "y": 41
       },
       "targets": [
         {
@@ -1211,7 +1341,7 @@
     {
       "type": "timeseries",
       "title": "Processus API : CPU",
-      "id": 23,
+      "id": 26,
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1221,7 +1351,7 @@
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 40
+        "y": 48
       },
       "targets": [
         {
@@ -1261,7 +1391,7 @@
     {
       "type": "timeseries",
       "title": "Processus API : mémoire résidente",
-      "id": 24,
+      "id": 27,
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1271,7 +1401,7 @@
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 40
+        "y": 48
       },
       "targets": [
         {
@@ -1311,20 +1441,20 @@
     {
       "type": "row",
       "title": "Alertes en cours",
-      "id": 25,
+      "id": 28,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 46
+        "y": 54
       },
       "panels": []
     },
     {
       "type": "table",
       "title": "Alertes Prometheus déclenchées",
-      "id": 26,
+      "id": 29,
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1333,7 +1463,7 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 47
+        "y": 55
       },
       "targets": [
         {

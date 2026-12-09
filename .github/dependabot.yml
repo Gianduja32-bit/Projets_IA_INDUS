@@ -1,0 +1,28 @@
+# Veille automatique des dépendances (ADR-0007) : une pull request par mise à jour, vers develop,
+# validée par la CI avant fusion. Les failles connues (alertes Dependabot) sont signalées en plus.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+
+  - package-ecosystem: docker
+    directories: ["/", "/orchestrator"]
+    target-branch: develop
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build(docker)"
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci(deps)"

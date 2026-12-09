@@ -5,22 +5,24 @@ from __future__ import annotations
 import logging
 import time
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from .. import __version__
 from ..config import Settings
 from ..core.core import Core
-from ..domain.entities import OrderEntity, PredictionEntity
+from ..domain.entities import ModelEntity, OrderEntity, PredictionEntity
 from ..observability.metrics import (
     HTTP_LATENCY,
     HTTP_REQUESTS,
+    observe_api_keys,
     observe_model,
     observe_prediction,
 )
 from ..observability.structured_logging import configure_logging
 from ..observability.tracing import configure_tracing, current_trace_id, instrument_fastapi
+from .security import ApiKeyStore, require_role
 
 logger = logging.getLogger(__name__)
 access_logger = logging.getLogger("livraison_express_lite.access")
@@ -45,8 +47,15 @@ def _route_template(request: Request) -> str:
 
 
 def create_app() -> FastAPI:
-    """Créer l'API et charger le modèle persistant si disponible."""
+    """Créer l'API et charger le modèle persistant si disponible.
+
+    Raises:
+        RuntimeError: en prod sans fichier de clés d'API : l'API refuse de démarrer
+            plutôt que de servir sans contrôle d'accès (ADR-0007).
+    """
     settings = Settings()
+    if settings.environment == "prod" and not settings.api_keys_file:
+        raise RuntimeError("API_KEYS_FILE est obligatoire en prod (contrôle d'accès, ADR-0007)")
     configure_logging(settings)
     configure_tracing(settings)
     # En prod, la documentation interactive n'est pas exposée (surface d'attaque, ADR-0007).
@@ -66,6 +75,10 @@ def create_app() -> FastAPI:
     except Exception:
         logger.exception("Impossible de charger le modèle au démarrage de l'API")
         api.state.core = None
+
+    api.state.api_keys = ApiKeyStore(settings.api_keys_file or None)
+    if not api.state.api_keys.enabled:
+        logger.warning("Contrôle d'accès désactivé (API_KEYS_FILE vide) : développement seulement")
 
     @api.middleware("http")
     async def observe_requests(request: Request, call_next):
@@ -113,7 +126,11 @@ def create_app() -> FastAPI:
             )
         return {"status": "ready"}
 
-    @api.post("/predict", response_model=PredictionEntity)
+    @api.post(
+        "/predict",
+        response_model=PredictionEntity,
+        dependencies=[Depends(require_role("user", "admin"))],
+    )
     def predict(payload: OrderEntity, request: Request) -> PredictionEntity:
         predict_service = _current_predict_service(request)
         if predict_service is None:
@@ -122,6 +139,19 @@ def create_app() -> FastAPI:
         prediction = predict_service.predict(payload)
         observe_prediction(prediction.decision, prediction.probability)
         return prediction
+
+    @api.get(
+        "/model", response_model=ModelEntity, dependencies=[Depends(require_role("admin"))]
+    )
+    def model_card(request: Request) -> ModelEntity:
+        """Fiche du modèle en service : version, métriques, date d'entraînement (rôle admin)."""
+        core = request.app.state.core
+        if core is not None:
+            core.reload_model_if_updated()
+        card = core.get_model_card() if core is not None else None
+        if card is None:
+            raise HTTPException(status_code=404, detail="Aucune fiche de modèle disponible")
+        return card
 
     @api.get("/metrics", include_in_schema=False)
     def metrics(request: Request) -> Response:
@@ -133,6 +163,7 @@ def create_app() -> FastAPI:
             core.get_model_card() if core else None,
             loaded=core is not None and core.get_predict_service() is not None,
         )
+        observe_api_keys(request.app.state.api_keys.expiry_days())
         return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
     instrument_fastapi(api)

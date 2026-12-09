@@ -55,6 +55,15 @@ MODEL_TRAINED_AT = Gauge(
 )
 
 
+# --- Sécurité : accès refusés et clés bientôt expirées (ADR-0007) ---
+AUTH_FAILURES = Counter(
+    "api_auth_failures_total", "Requêtes refusées par le contrôle d'accès, par raison.", ["reason"]
+)
+API_KEY_EXPIRY_DAYS = Gauge(
+    "api_key_expiry_days", "Jours restants avant l'expiration de chaque clé d'API.", ["name", "role"]
+)
+
+
 def observe_model(card: ModelEntity | None, loaded: bool) -> None:
     """Mettre à jour les jauges du modèle en service à partir de sa fiche (model card)."""
     MODEL_LOADED.set(1 if loaded else 0)
@@ -73,3 +82,10 @@ def observe_prediction(decision: str, probability: float) -> None:
     """Compter une prédiction : la part de « oui » sert à détecter une dérive (ADR-0011)."""
     PREDICTIONS.labels(decision).inc()
     PREDICTION_PROBABILITY.observe(probability)
+
+
+def observe_api_keys(expiry_days: dict[tuple[str, str], int]) -> None:
+    """Publier les jours restants de chaque clé `(nom, rôle)` : alerte à moins de 7 jours."""
+    API_KEY_EXPIRY_DAYS.clear()
+    for (name, role), days in expiry_days.items():
+        API_KEY_EXPIRY_DAYS.labels(name, role).set(days)
