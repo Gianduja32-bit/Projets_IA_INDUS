@@ -1077,7 +1077,7 @@
     },
     {
       "type": "row",
-      "title": "Matériel : hôte Docker et processus de l'API",
+      "title": "Temps réel : file RabbitMQ et interface du logisticien",
       "id": 21,
       "collapsed": false,
       "gridPos": {
@@ -1090,8 +1090,376 @@
     },
     {
       "type": "timeseries",
-      "title": "CPU de l'hôte",
+      "title": "Messages dans la file livraisons_du_jour",
       "id": 22,
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 41
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rabbitmq_queue_messages_ready{queue=\"livraisons_du_jour\"})",
+          "legendFormat": "en attente",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rabbitmq_queue_messages_unacked{queue=\"livraisons_du_jour\"})",
+          "legendFormat": "non acquittés",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Livraisons reçues par le logisticien (par minute)",
+      "id": 23,
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 41
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (express) (rate(logistician_deliveries_received_total[5m])) * 60",
+          "legendFormat": "express={{express}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Livraisons à préparer",
+      "id": 24,
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 4,
+        "x": 16,
+        "y": 41
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(logistician_deliveries_to_prepare)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Consommateurs connectés",
+      "id": 25,
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 4,
+        "x": 20,
+        "y": 41
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rabbitmq_queue_consumers{queue=\"livraisons_du_jour\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Délai publication -> écran du logisticien",
+      "id": 26,
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 0,
+        "y": 48
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(logistician_delivery_latency_seconds_bucket[5m])))",
+          "legendFormat": "p95",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(logistician_delivery_latency_seconds_bucket[5m])))",
+          "legendFormat": "médiane",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Messages rejetés et doublons ignorés (par minute)",
+      "id": 27,
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 12,
+        "y": 48
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(logistician_messages_rejected_total[5m])) * 60",
+          "legendFormat": "rejetés (illisibles)",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(logistician_duplicates_total[5m])) * 60",
+          "legendFormat": "doublons (redélivrés)",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Matériel : hôte Docker et processus de l'API",
+      "id": 28,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 54
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU de l'hôte",
+      "id": 29,
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1101,7 +1469,7 @@
         "h": 7,
         "w": 6,
         "x": 0,
-        "y": 41
+        "y": 55
       },
       "targets": [
         {
@@ -1157,7 +1525,7 @@
     {
       "type": "timeseries",
       "title": "Mémoire de l'hôte",
-      "id": 23,
+      "id": 30,
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1167,7 +1535,7 @@
         "h": 7,
         "w": 6,
         "x": 6,
-        "y": 41
+        "y": 55
       },
       "targets": [
         {
@@ -1223,7 +1591,7 @@
     {
       "type": "timeseries",
       "title": "Disque (lecture / écriture)",
-      "id": 24,
+      "id": 31,
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1233,7 +1601,7 @@
         "h": 7,
         "w": 6,
         "x": 12,
-        "y": 41
+        "y": 55
       },
       "targets": [
         {
@@ -1282,7 +1650,7 @@
     {
       "type": "timeseries",
       "title": "Réseau (reçu / émis)",
-      "id": 25,
+      "id": 32,
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1292,7 +1660,7 @@
         "h": 7,
         "w": 6,
         "x": 18,
-        "y": 41
+        "y": 55
       },
       "targets": [
         {
@@ -1341,7 +1709,7 @@
     {
       "type": "timeseries",
       "title": "Processus API : CPU",
-      "id": 26,
+      "id": 33,
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1351,7 +1719,7 @@
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 48
+        "y": 62
       },
       "targets": [
         {
@@ -1391,7 +1759,7 @@
     {
       "type": "timeseries",
       "title": "Processus API : mémoire résidente",
-      "id": 27,
+      "id": 34,
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -1401,7 +1769,7 @@
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 48
+        "y": 62
       },
       "targets": [
         {
@@ -1441,20 +1809,20 @@
     {
       "type": "row",
       "title": "Alertes en cours",
-      "id": 28,
+      "id": 35,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 54
+        "y": 68
       },
       "panels": []
     },
     {
       "type": "table",
       "title": "Alertes Prometheus déclenchées",
-      "id": 29,
+      "id": 36,
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1463,7 +1831,7 @@
         "h": 6,
         "w": 24,
         "x": 0,
-        "y": 55
+        "y": 69
       },
       "targets": [
         {

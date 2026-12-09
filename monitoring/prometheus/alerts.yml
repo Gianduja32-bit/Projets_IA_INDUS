@@ -62,7 +62,7 @@ groups:
   - name: modele
     rules:
       - alert: ModeleNonCharge
-        expr: model_loaded == 0
+        expr: model_loaded{job="api"} == 0
         for: 5m
         labels:
           severity: critique
@@ -133,3 +133,28 @@ groups:
           severity: avertissement
         annotations:
           summary: "Plus de 10 refus d'accès par minute : clé expirée encore utilisée ou tentative d'intrusion."
+
+  # Temps réel : file des livraisons du jour et interface du logisticien (ADR-0012).
+  - name: temps-reel
+    rules:
+      - alert: LogisticienDeconnecte
+        expr: sum(rabbitmq_queue_consumers{queue="livraisons_du_jour"}) == 0
+        for: 2m
+        labels:
+          severity: critique
+        annotations:
+          summary: "Plus aucun consommateur sur livraisons_du_jour : les commandes s'accumulent dans la file sans être affichées."
+      - alert: FileLivraisonsEngorgee
+        expr: sum(rabbitmq_queue_messages_ready{queue="livraisons_du_jour"}) > 500
+        for: 5m
+        labels:
+          severity: avertissement
+        annotations:
+          summary: "Plus de 500 livraisons en attente dans la file depuis 5 minutes : le logisticien ne suit pas le débit."
+      - alert: DelaiTempsReelEleve
+        expr: histogram_quantile(0.95, sum by (le) (rate(logistician_delivery_latency_seconds_bucket[5m]))) > 5
+        for: 5m
+        labels:
+          severity: avertissement
+        annotations:
+          summary: "95 % des commandes mettent plus de 5 s entre leur publication et l'écran du logisticien."

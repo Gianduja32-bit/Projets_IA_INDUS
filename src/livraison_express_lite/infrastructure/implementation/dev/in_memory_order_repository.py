@@ -17,6 +17,7 @@ C'est très bien pour un test unitaire, **inacceptable** en production.
 from __future__ import annotations
 
 import logging
+from datetime import date
 
 from ....config import Settings
 from ....domain.entities import OrderEntity
@@ -47,6 +48,23 @@ class InMemoryOrderRepository(OrderRepository):
 
     def get_all(self) -> list[OrderEntity]:
         return list(self._orders.values())
+
+    def get_orders_after(
+        self, order_id: str | None, limit: int, since: date | None = None
+    ) -> list[OrderEntity]:
+        newer = sorted(
+            (
+                order
+                for key, order in self._orders.items()
+                if (order_id is None or key > order_id)
+                and (since is None or (order.order_date is not None and order.order_date >= since))
+            ),
+            key=lambda order: order.order_id,
+        )
+        return newer[:limit]
+
+    def get_last_order_id(self) -> str | None:
+        return max(self._orders, default=None)
 
     def get_training_data(self) -> tuple[list[OrderEntity], list[int]]:
         """Retourner les entités et leurs labels dans le même ordre."""

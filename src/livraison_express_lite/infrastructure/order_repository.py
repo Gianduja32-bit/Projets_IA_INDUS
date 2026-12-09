@@ -17,6 +17,7 @@ Toute solution qui ne tient pas ces méthodes ne convient pas, quelle qu'elle so
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from datetime import date
 
 from ..domain.entities import OrderEntity
 
@@ -53,6 +54,25 @@ class OrderRepository(ABC):
     @abstractmethod
     def count(self) -> int:
         """Retourne le nombre de commandes."""
+        raise NotImplementedError # L'implémentation se fait dans le dossier infrastructure/
+
+    @abstractmethod
+    def get_orders_after(
+        self, order_id: str | None, limit: int, since: date | None = None
+    ) -> list[OrderEntity]:
+        """Retourne au plus `limit` commandes d'identifiant strictement supérieur à `order_id`
+        (depuis le début si None), datées de `since` ou après (toutes si None), triées par
+        identifiant croissant.
+
+        Lecture incrémentale du flux de l'ERP (publisher temps réel, ADR-0012) : les
+        identifiants de l'ERP sont séquentiels et de longueur fixe (`ERP-00000001`), donc
+        l'ordre alphabétique est l'ordre d'arrivée.
+        """
+        raise NotImplementedError # L'implémentation se fait dans le dossier infrastructure/
+
+    @abstractmethod
+    def get_last_order_id(self) -> str | None:
+        """Retourne l'identifiant de la commande la plus récente, None si le dépôt est vide."""
         raise NotImplementedError # L'implémentation se fait dans le dossier infrastructure/
 
     @abstractmethod

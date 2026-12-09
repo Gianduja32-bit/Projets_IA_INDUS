@@ -73,3 +73,17 @@ class Settings(BaseSettings):
     # --- Sécurité (ADR-0007) ---
     # Fichier des empreintes de clés d'API (secret Docker) ; vide = contrôle d'accès désactivé.
     api_keys_file: str = ""
+
+    # --- Temps réel : file des livraisons du jour (ADR-0012) ---
+    # URL AMQP de RabbitMQ (secret Docker en prod : elle contient le mot de passe).
+    rabbitmq_url: str = "amqp://localhost:5672/%2F"
+    # File durable (quorum) lue par l'interface du logisticien.
+    delivery_queue: str = "livraisons_du_jour"
+    # API de prédiction appelée par le publisher, et sa clé d'API (rôle user, secret Docker).
+    prediction_api_url: str = "http://localhost:8000"
+    prediction_api_key: str = ""
+    # Dernière commande publiée, pour reprendre après un redémarrage ; vide = en mémoire.
+    publisher_checkpoint_file: str = ""
+    # Intervalle entre deux lectures des nouvelles commandes, et taille maximale d'un lot.
+    publisher_poll_seconds: float = 2.0
+    publisher_batch_size: int = 50
