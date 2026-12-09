@@ -189,6 +189,8 @@ Une GitHub Release publie l'image sur GHCR.
 | [ARCHITECTURE-livraison-express-lite.md](ARCHITECTURE-livraison-express-lite.md) | couches, objets métier, pipeline ML, API, limites |
 | [docs/adr/](docs/adr/README.md) | décisions d'architecture (stockage, déploiement, sécurité, monitoring, temps réel) |
 | [docs/ci-cd.md](docs/ci-cd.md) | environnements, pipeline du code et du modèle, déploiement, retour arrière |
+| [docs/rgpd.md](docs/rgpd.md) | brouillon : inventaire des données, durées de conservation, droits, article 22 et règlement IA |
+| [docs/budget.md](docs/budget.md) | brouillon : dimensionnement mesuré, scénarios AWS, coût humain, leviers FinOps |
 | [SECURITY.md](SECURITY.md) | politique de sécurité, rotation des clés |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | GitFlow, Conventional Commits, pull requests |
 

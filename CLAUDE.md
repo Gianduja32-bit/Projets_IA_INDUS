@@ -32,7 +32,7 @@ GitFlow (see CONTRIBUTING.md): `main` = tagged releases, `develop` = integration
 
 ## Architecture
 
-See `ARCHITECTURE-livraison-express-lite.md`, ADRs in `docs/adr/` (0001–0012) and `docs/ci-cd.md`. Layers: `domain` (entities) → `core/learning` (pipeline, trainer, predictor, quality gate, feature contract) → `infrastructure` (repository ABCs, Mongo + dev implementations) → `api` (FastAPI + `security.py`) / `cli`; cross-cutting `observability/` (metrics, OTel tracing, JSON logs) and `streaming/` (RabbitMQ publisher, logistician UI); `core/core.py` is the composition root; `config.py` uses pydantic-settings (env > `.env` > `/run/secrets`, see `.env.example`).
+See `ARCHITECTURE-livraison-express-lite.md`, ADRs in `docs/adr/` (0001–0012), `docs/ci-cd.md`, and the drafts `docs/rgpd.md` and `docs/budget.md` (to complete after the 10/12 course). Layers: `domain` (entities) → `core/learning` (pipeline, trainer, predictor, quality gate, feature contract) → `infrastructure` (repository ABCs, Mongo + dev implementations) → `api` (FastAPI + `security.py`) / `cli`; cross-cutting `observability/` (metrics, OTel tracing, JSON logs) and `streaming/` (RabbitMQ publisher, logistician UI); `core/core.py` is the composition root; `config.py` uses pydantic-settings (env > `.env` > `/run/secrets`, see `.env.example`).
 
 ## Conventions
 

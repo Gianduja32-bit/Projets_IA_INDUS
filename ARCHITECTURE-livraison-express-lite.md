@@ -553,6 +553,7 @@ depuis, et où.
 | version du modèle = métadonnée | ⚠️ pas encore de registre de modèles (MLflow Model Registry) | ADR-0002 |
 | pas d'historique des prédictions | ⚠️ seulement les métriques agrégées et les logs | ADR-0010 |
 | HTTPS, haute disponibilité | 🔜 au passage au cloud (ALB, plusieurs instances) | ADR-0004, ADR-0005 |
+| conformité RGPD, budget | ⚠️ brouillons à compléter après le cours du 10/12 ; rotation des logs des conteneurs faite | [docs/rgpd.md](docs/rgpd.md), [docs/budget.md](docs/budget.md) |
 
 ```mermaid
 flowchart LR
