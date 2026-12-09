@@ -8,6 +8,7 @@
 #   docker compose -f docker-compose.prod.yml --profile erp up -d                    # + ERP simulé (démo)
 #   docker compose -f docker-compose.prod.yml --profile logs up -d                   # + ELK (logs, ~2,5 Go de RAM)
 #   docker compose -f docker-compose.prod.yml --profile mlflow up -d                 # + interface MLflow (runs)
+#   docker compose -f docker-compose.prod.yml --profile streaming up -d              # + temps réel (RabbitMQ, logisticien)
 #
 # En production réelle, MongoDB est alimentée par l'ETL de l'ERP : le profil `erp` ne sert qu'à
 # la démonstration. L'API démarre sans modèle (503 sur /health/ready) puis charge automatiquement
@@ -23,6 +24,7 @@
 # Interfaces d'administration (liées à 127.0.0.1 : jamais exposées hors de la machine) :
 #   Grafana http://localhost:3000 · Prometheus http://localhost:9090 · Jaeger http://localhost:16686
 #   Kibana http://localhost:5601 · MLflow http://localhost:5500 · Airflow http://localhost:8080
+#   RabbitMQ http://localhost:15672 · interface du logisticien http://localhost:8090
 name: livraison-express-prod
 
 x-app: &app
@@ -328,6 +330,88 @@ services:
       - "127.0.0.1:${MLFLOW_PORT:-5500}:5000"
     restart: unless-stopped
 
+  # ---- Temps réel (ADR-0012) : file des livraisons du jour et interface du logisticien ----
+  rabbitmq:
+    profiles: ["streaming"]
+    image: rabbitmq:4.4-management
+    # Nom d'hôte fixe : RabbitMQ range ses données sous le nom du nœud (rabbit@rabbitmq).
+    hostname: rabbitmq
+    secrets:
+      # Compte du broker (default_user / default_pass) : remplace l'utilisateur guest.
+      - source: rabbitmq_conf
+        target: /etc/rabbitmq/conf.d/20-identifiants.conf
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq   # file quorum et messages persistants
+    ports:
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"   # interface d'administration
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    restart: unless-stopped
+
+  publisher:
+    # Nouvelles commandes du jour (MongoDB) -> prédiction (API) -> file livraisons_du_jour.
+    <<: *app
+    profiles: ["streaming"]
+    command: ["python", "-m", "livraison_express_lite", "publish-orders"]
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: livraison-publisher
+      LOG_FILE: /var/log/livraison/publisher.log
+      # Appel interne (service à service) : pas de limitation de débit du proxy, mais clé d'API.
+      PREDICTION_API_URL: http://api:8000
+      PUBLISHER_CHECKPOINT_FILE: /var/lib/livraison/derniere_commande_publiee
+    secrets:
+      - order_repository_url
+      - rabbitmq_url
+      - prediction_api_key
+    volumes:
+      - publisher_state:/var/lib/livraison
+      - app_logs:/var/log/livraison
+    # Pas de serveur HTTP : la sonde de l'image (port 8000) ne s'applique pas. Le publisher est
+    # supervisé par ses logs et par la file (messages publiés, alertes temps-reel).
+    healthcheck:
+      disable: true
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  logistician:
+    # Interface web du logisticien : tableau en direct et notification des commandes express.
+    <<: *app
+    profiles: ["streaming"]
+    command: ["python", "-m", "livraison_express_lite", "logistician", "--host", "0.0.0.0", "--port", "8090"]
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: livraison-logisticien
+      LOG_FILE: /var/log/livraison/logistician.log
+    secrets:
+      - rabbitmq_url
+    volumes:
+      - app_logs:/var/log/livraison
+    ports:
+      - "127.0.0.1:${LOGISTICIAN_PORT:-8090}:8090"   # poste du logisticien (réseau interne)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
   # ---- ERP simulé (démonstration) : PostgreSQL = base de production, MongoDB = base analytique ----
   postgres:
     profiles: ["erp"]
@@ -396,6 +480,12 @@ secrets:
     file: ./secrets/api_keys.json
   grafana_admin_password:
     file: ./secrets/grafana_admin_password
+  rabbitmq_conf:
+    file: ./secrets/rabbitmq.conf
+  rabbitmq_url:
+    file: ./secrets/rabbitmq_url
+  prediction_api_key:
+    file: ./secrets/clients/publisher.key
 
 volumes:
   mongo_data:
@@ -407,3 +497,5 @@ volumes:
   grafana_data:
   es_data:
   logstash_data:
+  rabbitmq_data:
+  publisher_state:

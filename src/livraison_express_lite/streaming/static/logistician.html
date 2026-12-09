@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Livraisons du jour</title>
+<style>
+  :root {
+    --fond: #f5f6f8; --carte: #ffffff; --texte: #1d2433; --discret: #667085; --bord: #e4e7ec;
+    --express: #b54708; --express-fond: #fff6ed; --express-bord: #f79009;
+    --ok: #067647; --ok-fond: #ecfdf3; --alerte: #b42318; --alerte-fond: #fef3f2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--fond); color: var(--texte); }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+           padding: 16px 24px; background: var(--carte); border-bottom: 1px solid var(--bord); }
+  h1 { font-size: 20px; margin: 0; }
+  #jour { color: var(--discret); }
+  .espace { flex: 1; }
+  .pastille { padding: 4px 10px; border-radius: 999px; font-weight: 600; font-size: 12px; }
+  .pastille.direct { color: var(--ok); background: var(--ok-fond); }
+  .pastille.coupe { color: var(--alerte); background: var(--alerte-fond); }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--bord);
+           background: var(--carte); padding: 6px 12px; }
+  button:hover { border-color: var(--discret); }
+  button.principal { background: var(--texte); color: #fff; border-color: var(--texte); }
+  main { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+  .tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .tuile { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 14px 16px; }
+  .tuile .valeur { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tuile .libelle { color: var(--discret); }
+  .tuile.express .valeur { color: var(--express); }
+  .outils { display: flex; gap: 20px; align-items: center; margin: 20px 0 10px; color: var(--discret); }
+  .outils label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .tableau { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--bord); white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--carte); color: var(--discret); font-weight: 600; font-size: 12px; }
+  td.nombre, th.nombre { text-align: right; font-variant-numeric: tabular-nums; }
+  tr[data-express="true"] td:first-child { box-shadow: inset 4px 0 0 var(--express-bord); }
+  tr[data-express="true"] { background: var(--express-fond); }
+  tr[data-prepared="true"] { opacity: .5; }
+  tr.nouvelle { animation: arrivee 1.2s ease-out; }
+  @keyframes arrivee { from { background: #fde9c8; } }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .badge.express { color: #fff; background: var(--express); }
+  .badge.standard { color: var(--discret); background: var(--fond); }
+  .badge.inconnu { color: var(--alerte); background: var(--alerte-fond); }
+  .vide { padding: 40px; text-align: center; color: var(--discret); }
+  #notifications { position: fixed; top: 16px; right: 16px; display: flex; flex-direction: column;
+                   gap: 8px; width: 340px; z-index: 10; }
+  .toast { background: var(--texte); color: #fff; border-radius: 10px; padding: 12px 14px;
+           box-shadow: 0 8px 24px rgba(16, 24, 40, .25); border-left: 6px solid var(--express-bord); }
+  .toast strong { display: block; margin-bottom: 2px; }
+  .masque { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Livraisons du jour</h1>
+  <span id="jour"></span>
+  <span class="espace"></span>
+  <span id="etat" class="pastille coupe">Connexion…</span>
+  <button id="activer" class="principal" type="button">Activer les notifications</button>
+</header>
+
+<main>
+  <section class="tuiles" aria-label="Compteurs">
+    <div class="tuile"><div class="valeur" id="a-preparer">0</div><div class="libelle">à préparer</div></div>
+    <div class="tuile express"><div class="valeur" id="express-a-preparer">0</div><div class="libelle">dont express</div></div>
+    <div class="tuile"><div class="valeur" id="preparees">0</div><div class="libelle">préparées</div></div>
+  </section>
+
+  <div class="outils">
+    <label><input type="checkbox" id="filtre-express"> Express uniquement</label>
+    <label><input type="checkbox" id="filtre-preparees"> Masquer les préparées</label>
+  </div>
+
+  <div class="tableau">
+    <table>
+      <thead>
+        <tr>
+          <th>Reçue à</th><th>Commande</th><th>Priorité</th><th>Zone</th><th>Client</th>
+          <th class="nombre">Distance</th><th class="nombre">Poids</th><th class="nombre">Valeur</th>
+          <th class="nombre">Préparation</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="livraisons"></tbody>
+    </table>
+    <div id="vide" class="vide">En attente des commandes de l'ERP…</div>
+  </div>
+</main>
+
+<div id="notifications" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+// Les données viennent de l'ERP : on les affiche avec textContent, jamais avec innerHTML.
+const MAX_LIGNES = 300;
+const ZONES = { centre: "Centre-ville", suburb: "Périphérie", rural: "Rural" };
+const CLIENTS = { individual: "Particulier", business: "Professionnel" };
+const lignes = new Map();
+const corps = document.getElementById("livraisons");
+const filtreExpress = document.getElementById("filtre-express");
+const filtrePreparees = document.getElementById("filtre-preparees");
+let enAttente = [];
+
+document.getElementById("jour").textContent = new Date().toLocaleDateString("fr-FR",
+  { weekday: "long", day: "numeric", month: "long" });
+
+function cellule(texte, classe) {
+  const td = document.createElement("td");
+  td.textContent = texte;
+  if (classe) td.className = classe;
+  return td;
+}
+
+function heure(iso) {
+  return iso ? new Date(iso).toLocaleTimeString("fr-FR") : "";
+}
+
+function nombre(valeur, unite) {
+  return valeur === null || valeur === undefined ? "—"
+    : `${Number(valeur).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${unite}`;
+}
+
+function priorite(livraison) {
+  const badge = document.createElement("span");
+  if (livraison.express === true) {
+    badge.className = "badge express";
+    badge.textContent = `Express ${Math.round(livraison.probability * 100)} %`;
+  } else if (livraison.express === false) {
+    badge.className = "badge standard";
+    badge.textContent = "Standard";
+  } else {
+    badge.className = "badge inconnu";
+    badge.textContent = "Non prédite";
+  }
+  if (livraison.model_version) badge.title = `Modèle ${livraison.model_version}`;
+  const td = document.createElement("td");
+  td.append(badge);
+  return td;
+}
+
+function action(livraison) {
+  const td = document.createElement("td");
+  if (livraison.prepared_at) {
+    td.textContent = `Préparée à ${heure(livraison.prepared_at)}`;
+    return td;
+  }
+  const bouton = document.createElement("button");
+  bouton.type = "button";
+  bouton.textContent = "Marquer préparée";
+  bouton.addEventListener("click", async () => {
+    bouton.disabled = true;
+    const reponse = await fetch(`/api/deliveries/${encodeURIComponent(livraison.order_id)}/prepared`,
+      { method: "POST" });
+    if (!reponse.ok) bouton.disabled = false;
+  });
+  td.append(bouton);
+  return td;
+}
+
+function ligne(livraison) {
+  const tr = document.createElement("tr");
+  tr.dataset.id = livraison.order_id;
+  tr.dataset.express = String(livraison.express === true);
+  tr.dataset.prepared = String(Boolean(livraison.prepared_at));
+  tr.append(
+    cellule(heure(livraison.received_at)),
+    cellule(livraison.order_id),
+    priorite(livraison),
+    cellule(ZONES[livraison.delivery_zone] || livraison.delivery_zone),
+    cellule(CLIENTS[livraison.customer_type] || livraison.customer_type),
+    cellule(nombre(livraison.distance_km, "km"), "nombre"),
+    cellule(nombre(livraison.weight_kg, "kg"), "nombre"),
+    cellule(nombre(livraison.order_value_eur, "€"), "nombre"),
+    cellule(nombre(livraison.preparation_time_min, "min"), "nombre"),
+    action(livraison),
+  );
+  filtrer(tr);
+  return tr;
+}
+
+function filtrer(tr) {
+  const cache = (filtreExpress.checked && tr.dataset.express !== "true")
+    || (filtrePreparees.checked && tr.dataset.prepared === "true");
+  tr.classList.toggle("masque", cache);
+}
+
+function afficher(livraison, enTete) {
+  const existante = lignes.get(livraison.order_id);
+  const tr = ligne(livraison);
+  if (existante) {
+    existante.replaceWith(tr);
+  } else if (enTete) {
+    tr.classList.add("nouvelle");
+    corps.prepend(tr);
+  } else {
+    corps.append(tr);
+  }
+  lignes.set(livraison.order_id, tr);
+  while (lignes.size > MAX_LIGNES) {
+    const derniere = corps.lastElementChild;
+    lignes.delete(derniere.dataset.id);
+    derniere.remove();
+  }
+  document.getElementById("vide").classList.toggle("masque", lignes.size > 0);
+}
+
+function compteurs(c) {
+  if (!c) return;
+  document.getElementById("a-preparer").textContent = c.to_prepare;
+  document.getElementById("express-a-preparer").textContent = c.express_to_prepare;
+  document.getElementById("preparees").textContent = c.prepared;
+}
+
+async function charger() {
+  const reponse = await fetch("/api/deliveries");
+  const etat = await reponse.json();
+  corps.replaceChildren();
+  lignes.clear();
+  etat.deliveries.forEach((livraison) => afficher(livraison, false));
+  document.getElementById("vide").classList.toggle("masque", lignes.size > 0);
+  compteurs(etat.counts);
+}
+
+// Notifications : regroupées toutes les 2 s pour ne pas noyer le logisticien.
+function signaler(livraison) {
+  enAttente.push(livraison);
+}
+
+function toast(titre, texte) {
+  const zone = document.getElementById("notifications");
+  const div = document.createElement("div");
+  div.className = "toast";
+  const strong = document.createElement("strong");
+  strong.textContent = titre;
+  div.append(strong, document.createTextNode(texte));
+  zone.prepend(div);
+  while (zone.children.length > 4) zone.lastElementChild.remove();
+  setTimeout(() => div.remove(), 6000);
+}
+
+setInterval(() => {
+  if (enAttente.length === 0) return;
+  const lot = enAttente;
+  enAttente = [];
+  const premiere = lot[0];
+  const titre = lot.length === 1 ? "Commande express à préparer"
+    : `${lot.length} commandes express à préparer`;
+  const texte = lot.length === 1
+    ? `${premiere.order_id} · ${ZONES[premiere.delivery_zone] || premiere.delivery_zone} · ${nombre(premiere.distance_km, "km")} · ${nombre(premiere.weight_kg, "kg")}`
+    : `Dernière : ${lot[lot.length - 1].order_id}`;
+  toast(titre, texte);
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification(titre, { body: texte, tag: "livraisons-express" });
+  }
+}, 2000);
+
+const boutonNotifications = document.getElementById("activer");
+function majBoutonNotifications() {
+  const accorde = "Notification" in window && Notification.permission === "granted";
+  boutonNotifications.classList.toggle("masque", accorde || !("Notification" in window));
+}
+boutonNotifications.addEventListener("click", async () => {
+  await Notification.requestPermission();
+  majBoutonNotifications();
+});
+majBoutonNotifications();
+
+[filtreExpress, filtrePreparees].forEach((filtre) =>
+  filtre.addEventListener("change", () => lignes.forEach(filtrer)));
+
+// Flux temps réel : le navigateur se reconnecte seul ; à chaque (re)connexion, on recharge
+// le tableau pour ne rien manquer de ce qui est arrivé pendant la coupure.
+const etat = document.getElementById("etat");
+const flux = new EventSource("/events");
+flux.addEventListener("open", () => {
+  etat.textContent = "En direct";
+  etat.className = "pastille direct";
+  charger();
+});
+flux.addEventListener("error", () => {
+  etat.textContent = "Reconnexion…";
+  etat.className = "pastille coupe";
+});
+flux.addEventListener("livraison", (evenement) => {
+  const livraison = JSON.parse(evenement.data);
+  afficher(livraison, true);
+  compteurs(livraison.counts);
+  if (livraison.express === true) signaler(livraison);
+});
+flux.addEventListener("preparee", (evenement) => {
+  const livraison = JSON.parse(evenement.data);
+  if (lignes.has(livraison.order_id)) afficher(livraison, false);
+  compteurs(livraison.counts);
+});
+</script>
+</body>
+</html>

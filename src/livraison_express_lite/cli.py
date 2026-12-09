@@ -6,6 +6,8 @@ python -m livraison_express_lite train                      # entraîne et sauve
 python -m livraison_express_lite predict --file order.json  # prédiction en local, sans serveur
 python -m livraison_express_lite count                      # nombre de commandes disponibles
 python -m livraison_express_lite create-api-key --name erp --role user   # rotation des clés
+python -m livraison_express_lite publish-orders             # temps réel : commandes -> RabbitMQ
+python -m livraison_express_lite logistician                # temps réel : interface du logisticien
 ```
 
 Pourquoi une CLI en plus de l'API ? Parce que toutes les opérations d'un projet ML ne
@@ -42,7 +44,7 @@ EXIT_MODEL_REJECTED = 3
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """On construit les arguments de la ligne de commande (`serve`, `train`, `predict`)."""
+    """On construit les arguments de la ligne de commande (une sous-commande par usage)."""
     parser = argparse.ArgumentParser(
         prog="livraison_express_lite",
         description="Outils du projet eligibilite-livraison-express.",
@@ -76,6 +78,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--keys-file", default=None, help="Fichier des empreintes (défaut : API_KEYS_FILE)."
     )
 
+    subcommands.add_parser(
+        "publish-orders",
+        help="Publier en continu les nouvelles commandes du jour dans RabbitMQ (ADR-0012).",
+    )
+
+    logistician = subcommands.add_parser(
+        "logistician",
+        help="Démarrer l'interface web du logisticien (consommateur de la file).",
+    )
+    logistician.add_argument("--host", default="127.0.0.1", help="Adresse d'écoute (défaut : %(default)s).")
+    logistician.add_argument("--port", type=int, default=8090, help="Port d'écoute (défaut : %(default)s).")
+
     predict = subcommands.add_parser(
         "predict",
         help="Prédire l'éligibilité d'une commande lue dans un fichier JSON.",
@@ -104,6 +118,10 @@ def main(argv: list[str] | None = None) -> int:
             return _count()
         if args.command == "create-api-key":
             return _create_api_key(args)
+        if args.command == "publish-orders":
+            return _publish_orders()
+        if args.command == "logistician":
+            return _logistician(args)
         if args.command == "predict":
             return _predict(args.file)
     except KeyboardInterrupt:
@@ -163,6 +181,44 @@ def _create_api_key(args: argparse.Namespace) -> int:
         return 1
     print(add_api_key(keys_file, args.name, args.role, args.days))
     logger.info("Clé d'API créée (client=%s, rôle=%s, validité=%d jours)", args.name, args.role, args.days)
+    return 0
+
+
+def _publish_orders() -> int:
+    """Boucle du publisher : nouvelles commandes du jour -> prédiction -> file RabbitMQ."""
+    from .infrastructure.order_repository_factory import build_order_repository
+    from .observability.tracing import configure_tracing
+    from .streaming.broker import QueuePublisher
+    from .streaming.publisher import Checkpoint, OrderPublisher, PredictionClient
+
+    settings = Settings()
+    configure_tracing(settings)
+    publisher = OrderPublisher(
+        orders=build_order_repository(settings),
+        predictor=PredictionClient(settings.prediction_api_url, settings.prediction_api_key),
+        queue=QueuePublisher(settings.rabbitmq_url, settings.delivery_queue),
+        checkpoint=Checkpoint(settings.publisher_checkpoint_file),
+        batch_size=settings.publisher_batch_size,
+    )
+    publisher.run_forever(settings.publisher_poll_seconds)
+    return 0
+
+
+def _logistician(args: argparse.Namespace) -> int:
+    """Interface web du logisticien, alimentée par la file des livraisons du jour."""
+    import uvicorn
+
+    from .streaming.logistician import create_logistician_app
+
+    # Les flux SSE restent ouverts : on n'attend pas leur fin plus de 2 s à l'arrêt.
+    uvicorn.run(
+        create_logistician_app(),
+        host=args.host,
+        port=args.port,
+        log_config=None,
+        access_log=False,
+        timeout_graceful_shutdown=2,
+    )
     return 0
 
 

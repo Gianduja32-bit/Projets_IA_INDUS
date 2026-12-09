@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,9 @@ class OrderEntity:
     delivery_zone: str
     customer_type: str
     order_id: str | None = None
+    # Date de la commande dans l'ERP : sert au tri des livraisons du jour (ADR-0012),
+    # jamais au modèle (le contrat des variables est FEATURE_COLUMNS).
+    order_date: date | None = None
 
 
 @dataclass(frozen=True)

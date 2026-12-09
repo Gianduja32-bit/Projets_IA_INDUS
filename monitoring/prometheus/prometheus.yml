@@ -21,3 +21,15 @@ scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
+
+  # Temps réel (profil `streaming`, ADR-0012) : ces cibles sont DOWN quand le profil est arrêté.
+  # Middleware : RabbitMQ, métriques détaillées par file (messages en attente, consommateurs).
+  - job_name: rabbitmq
+    metrics_path: /metrics/per-object
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+
+  # Logiciel : livraisons reçues et délai de bout en bout chez le logisticien.
+  - job_name: logistician
+    static_configs:
+      - targets: ["logistician:8090"]

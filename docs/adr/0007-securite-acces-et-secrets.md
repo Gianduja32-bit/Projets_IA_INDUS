@@ -139,6 +139,9 @@ connexion et les clés d'API dans `./secrets/`.
 | `postgres_password` | postgres |
 | `api_keys` (empreintes) | api |
 | `grafana_admin_password` | grafana |
+| `rabbitmq_conf` (compte du broker) | rabbitmq |
+| `rabbitmq_url` | publisher, logistician (ADR 0012) |
+| `prediction_api_key` (clé du client `publisher`) | publisher |
 
 Chaque service lit ses secrets à sa façon :
 
