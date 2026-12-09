@@ -4,6 +4,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 
 ## [Unreleased]
 
+### Changed
+- Dépendances proposées par Dependabot et vérifiées par la CI : `actions/checkout` et `actions/setup-python` v7, `pika` ≥ 1.5.1, simulateur ERP (`psycopg` 3.3.9, `pymongo` 4.20.2).
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
