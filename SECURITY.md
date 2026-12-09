@@ -54,7 +54,9 @@ Détail et justification : [ADR 0007](docs/adr/0007-securite-acces-et-secrets.md
 ### Renouveler une clé d'API (rotation)
 
 ```bash
-.venv/bin/python -m livraison_express_lite create-api-key --name erp --role user --keys-file secrets/api_keys.json > secrets/clients/erp.key
+.venv/bin/python -m livraison_express_lite create-api-key --name erp --role user --keys-file secrets/api-keys/api_keys.json > secrets/clients/erp.key
 ```
 
 L'API relit le fichier sans redémarrage. Remettez la nouvelle clé au client : l'ancienne reste valide jusqu'à sa date d'expiration. L'alerte `CleApiBientotExpiree` prévient 7 jours avant.
+
+En cas de fuite, révoquez la clé en retirant sa ligne de `secrets/api-keys/api_keys.json` : le refus est immédiat.

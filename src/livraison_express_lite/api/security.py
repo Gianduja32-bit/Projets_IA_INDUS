@@ -1,9 +1,11 @@
 """Contrôle d'accès par clé d'API et rôles (cours 2, ADR-0007).
 
 - Le client envoie sa clé dans l'en-tête `X-API-Key`.
-- L'API ne connaît que l'**empreinte SHA-256** de chaque clé, lue dans un fichier secret
-  monté par Docker (`API_KEYS_FILE=/run/secrets/api_keys`) : ni dans l'image, ni dans
-  `.env`, ni dans le dépôt. Une fuite de ce fichier ne révèle aucune clé.
+- L'API ne connaît que l'**empreinte SHA-256** de chaque clé, lue dans un fichier monté
+  par Docker en lecture seule (`API_KEYS_FILE=/run/api-keys/api_keys.json`) : ni dans
+  l'image, ni dans `.env`, ni dans le dépôt. Une fuite de ce fichier ne révèle aucune clé.
+  On monte son **dossier**, pas le fichier seul : un fichier monté seul ne voit pas le
+  remplacement atomique fait par `create-api-key` (il reste figé sur l'ancienne version).
 - Chaque clé a un **rôle** et une **date d'expiration** (90 jours par défaut) :
 
   | rôle    | droits                                         |
@@ -14,7 +16,8 @@
 
 - **Rotation** : `python -m livraison_express_lite create-api-key` ajoute une clé ; l'ancienne
   et la nouvelle restent valides le temps que le client change de clé, puis l'ancienne expire.
-  Le fichier est relu dès qu'il change : aucun redémarrage. Une alerte Prometheus prévient
+  Le fichier est relu dès qu'il change (date, taille ou inode) : aucun redémarrage. Un
+  fichier illisible n'efface pas les clés en mémoire. Une alerte Prometheus prévient
   7 jours avant l'expiration (`api_key_expiry_days`).
 - Sans fichier (`API_KEYS_FILE` vide), le contrôle est désactivé : poste de développement et
   tests seulement. L'API l'annonce par un avertissement au démarrage.
@@ -26,6 +29,7 @@ import hashlib
 import json
 import logging
 import secrets
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -69,7 +73,7 @@ class ApiKeyStore:
 
     def __init__(self, path: str | None):
         self._path = Path(path) if path else None
-        self._mtime: float | None = None
+        self._signature: tuple[int, int, int] | None = None
         self._keys: dict[str, ApiKey] = {}
 
     @property
@@ -104,18 +108,27 @@ class ApiKeyStore:
         return key, "ok"
 
     def _reload_if_changed(self) -> None:
+        """Relire le fichier s'il a changé ; garder les clés connues s'il est illisible."""
         if self._path is None:
             return
         try:
-            mtime = self._path.stat().st_mtime
+            stat = self._path.stat()
         except FileNotFoundError:
             logger.error("Fichier de clés d'API absent (%s) : tout accès est refusé", self._path)
-            self._keys, self._mtime = {}, None
+            self._keys, self._signature = {}, None
             return
-        if mtime == self._mtime:
+        # L'inode change à chaque remplacement atomique : deux écritures dans la même
+        # milliseconde (même date de modification) sont quand même détectées.
+        signature = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+        if signature == self._signature:
             return
-        self._keys = {key.sha256: key for key in _read_keys(self._path)}
-        self._mtime = mtime
+        try:
+            keys = _read_keys(self._path)
+        except (ValueError, KeyError, TypeError) as error:  # écriture en cours, fichier abîmé
+            logger.error("Fichier de clés d'API illisible, clés précédentes conservées : %s", error)
+            return
+        self._keys = {key.sha256: key for key in keys}
+        self._signature = signature
         logger.info("Clés d'API chargées (nombre=%d)", len(self._keys))
         for key in self._keys.values():
             if key.days_left(_today()) < 7:
@@ -153,7 +166,7 @@ def add_api_key(path: str, name: str, role: str, days: int = DEFAULT_VALIDITY_DA
     return clear_key
 
 
-def require_role(*roles: str):
+def require_role(*roles: str) -> Callable[..., ApiKey | None]:
     """Dépendance FastAPI : refuser la requête si la clé est absente, invalide ou du mauvais rôle."""
 
     def check(request: Request, presented: str | None = Security(api_key_header)) -> ApiKey | None:

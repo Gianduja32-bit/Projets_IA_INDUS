@@ -86,3 +86,12 @@ def test_prod_refuse_de_demarrer_sans_cles(monkeypatch):
     monkeypatch.delenv("API_KEYS_FILE", raising=False)
     with pytest.raises(RuntimeError, match="API_KEYS_FILE"):
         create_app()
+
+
+def test_fichier_illisible_garde_les_cles_connues(tmp_path):
+    keys_file = tmp_path / "api_keys.json"
+    key = add_api_key(str(keys_file), "erp", "user")
+    store = ApiKeyStore(str(keys_file))
+    assert store.authenticate(key)[1] == "ok"
+    keys_file.write_text('[{"name": "erp", "role"')  # écriture interrompue
+    assert store.authenticate(key)[1] == "ok"  # pas d'erreur 500, pas de clé perdue
