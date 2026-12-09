@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 
 from opentelemetry import trace
+from sklearn.pipeline import Pipeline
 
 from ...config import Settings
 from ...domain.entities import OrderEntity, PredictionEntity
@@ -22,7 +23,7 @@ class MLPredict:
     threshold : float
         Seuil à partir duquel la commande est considérée comme éligible.
     """
-    def __init__(self, model_pipeline, threshold: float | None = None):
+    def __init__(self, model_pipeline: Pipeline, threshold: float | None = None) -> None:
         settings = Settings()
         self.threshold = settings.model_threshold if threshold is None else threshold
         self.model_version = settings.model_version

@@ -9,12 +9,21 @@ from .order_feature import CATEGORICAL_FEATURES, NUMERIC_FEATURES
 
 
 class MLPipeline:
-    def __init__(self, random_seed: int | None = None):
+    """Fabrique la pipeline scikit-learn du modèle : préparation des variables + classifieur.
+
+    Numériques : imputation par la médiane puis standardisation. Catégorielles : imputation
+    par la modalité la plus fréquente puis encodage one-hot (modalité inconnue ignorée).
+    Classifieur : régression logistique à classes équilibrées. Les listes de variables
+    viennent du contrat `order_feature.py`.
+    """
+
+    def __init__(self, random_seed: int | None = None) -> None:
         if random_seed is None:
             random_seed = Settings().random_seed
         self.random_seed = random_seed
 
-    def get_model_pipeline(self):
+    def get_model_pipeline(self) -> Pipeline:
+        """Construire une pipeline neuve, non entraînée."""
         numeric_transformer = Pipeline(
             steps=[
                 (

@@ -17,11 +17,15 @@ que 10 %, sans changer le code.
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 from opentelemetry import trace
 
 from .. import __version__
 from ..config import Settings
+
+if TYPE_CHECKING:  # import réservé au typage : FastAPI n'est chargé que par l'API
+    from fastapi import FastAPI
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +65,7 @@ def configure_tracing(settings: Settings) -> bool:
     return True
 
 
-def instrument_fastapi(app) -> None:
+def instrument_fastapi(app: FastAPI) -> None:
     """Créer un span serveur par requête HTTP, en continuant la trace de l'appelant.
 
     L'en-tête W3C `traceparent` envoyé par l'appelant (ex. le publisher du streaming) est lu :
