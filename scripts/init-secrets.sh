@@ -6,6 +6,9 @@
 # Idempotent : un secret déjà présent n'est jamais écrasé. Relancer le script après une mise à
 # jour du projet ajoute seulement les secrets manquants (ex. ceux d'un nouveau service).
 #
+# Prérequis : bash, openssl et Docker. L'environnement Python du projet (.venv) est facultatif :
+# sans lui (projet récupéré en zip), les clés d'API sont créées avec l'image Docker du projet.
+#
 # Les secrets ne sont jamais versionnés (.gitignore) ni copiés dans l'image (.dockerignore) :
 # Docker Compose monte chaque fichier en lecture seule dans /run/secrets/ des seuls services
 # qui en ont besoin. En cloud, AWS Secrets Manager remplace ce dossier (ADR-0004).
@@ -27,6 +30,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PYTHON="${PYTHON:-.venv/bin/python}"
+IMAGE="${IMAGE:-livraison-express-lite:local}"   # utilisée seulement sans .venv
 DIR=secrets
 
 random() { openssl rand -hex 24; }
@@ -91,13 +95,38 @@ if missing grafana_admin_password; then
 fi
 
 # Clés d'API : l'empreinte dans api_keys.json, la clé en clair chez le client (90 jours).
+# Le CLI du projet les crée : celui de .venv s'il existe, sinon celui de l'image Docker.
+create_api_key() {  # $1 = client, $2 = rôle ; écrit la clé en clair sur la sortie standard
+  if [ -x "$PYTHON" ]; then
+    "$PYTHON" -m livraison_express_lite create-api-key \
+      --name "$1" --role "$2" --keys-file "$KEYS_FILE"
+  else
+    docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/$DIR/api-keys:/keys" "$IMAGE" \
+      python -m livraison_express_lite create-api-key \
+      --name "$1" --role "$2" --keys-file /keys/api_keys.json
+  fi
+}
+
 for client in "erp user" "admin admin" "publisher user"; do
   set -- $client
-  if missing "clients/$1.key"; then
-    "$PYTHON" -m livraison_express_lite create-api-key \
-      --name "$1" --role "$2" --keys-file "$KEYS_FILE" > "$DIR/clients/$1.key" 2>/dev/null
+  key_file="$DIR/clients/$1.key"
+  [ -s "$key_file" ] && continue   # une clé vide (échec d'une version précédente) est recréée
+  echo "  + clients/$1.key"
+  if [ ! -x "$PYTHON" ] && ! docker image inspect "$IMAGE" > /dev/null 2>&1; then
+    echo "    pas de $PYTHON : construction de l'image $IMAGE (quelques minutes la première fois)"
+    docker build --quiet --target runtime -t "$IMAGE" . > /dev/null
   fi
+  # Fichier temporaire : un échec ne laisse pas de clé vide, et son erreur est affichée.
+  if ! create_api_key "$1" "$2" > "$key_file.tmp" 2> "$DIR/.erreur"; then
+    rm -f "$key_file.tmp"
+    echo "Échec de la création de la clé d'API « $1 » :" >&2
+    cat "$DIR/.erreur" >&2
+    rm -f "$DIR/.erreur"
+    exit 1
+  fi
+  mv "$key_file.tmp" "$key_file"
 done
+rm -f "$DIR/.erreur"
 
 # Fichiers lisibles par les utilisateurs non root des conteneurs ; les dossiers restent privés.
 find "$DIR" -type f -exec chmod 644 {} +
