@@ -32,6 +32,7 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
   - job `docker` : tests dans l'image, image de production, validation des fichiers compose.
 
 ### Changed
+- La sortie standard de tous les conteneurs de prod tourne à 10 Mo × 3 (`x-logging`). Le journal des accès nginx, qui contient les adresses IP, était gardé sans limite par Docker.
 - La supervision (Prometheus, Grafana, Jaeger, node-exporter) fait partie de la pile de prod par défaut.
 - La documentation interactive (`/docs`) n'est plus servie quand `ENVIRONMENT=prod`.
 - `mlflow-skinny` est épinglé (3.16.1) pour rester compatible avec le serveur MLflow.

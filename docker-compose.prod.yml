@@ -27,8 +27,19 @@
 #   RabbitMQ http://localhost:15672 · interface du logisticien http://localhost:8090
 name: livraison-express-prod
 
+# Sortie standard de chaque conteneur (journal des accès nginx avec l'adresse IP, logs JSON des
+# services) : rotation à 10 Mo × 3 fichiers, comme les fichiers de l'application (ADR-0010).
+# Sans elle, Docker garde tout tant que le conteneur existe : disque plein et durée de
+# conservation non maîtrisée (RGPD, docs/rgpd.md).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 x-app: &app
   image: ghcr.io/gianduja32-bit/projets_ia_indus:${APP_VERSION:-latest}
+  logging: *logging
   build:
     context: .
     target: runtime
@@ -54,6 +65,7 @@ x-app: &app
 services:
   mongodb:
     image: mongo:8
+    logging: *logging
     # Pas de port publié : seule l'application, sur le réseau Docker, y accède.
     # Authentification activée : au premier démarrage (volume vide), init-users.js crée
     # erp_writer (écriture, pour l'ERP) et app_reader (lecture seule, pour l'application).
@@ -103,6 +115,7 @@ services:
     # Reverse proxy (ADR-0007) : limitation de débit, /metrics bloqué, en-têtes de sécurité.
     # Image nginx « unprivileged » : utilisateur non root, écoute sur 8080.
     image: nginxinc/nginx-unprivileged:1.30-alpine
+    logging: *logging
     ports:
       - "${API_PORT:-8000}:8080"
     volumes:
@@ -153,6 +166,7 @@ services:
       context: .
       dockerfile: orchestrator/Dockerfile
     image: livraison-express-orchestrator:local
+    logging: *logging
     command: ["standalone"]
     # Même utilisateur que l'application (écriture dans le volume partagé), groupe 0 pour Airflow.
     user: "10001:0"
@@ -181,6 +195,7 @@ services:
   # ---- Supervision : métriques (ADR-0008) et traces (ADR-0009), toujours actives ----
   prometheus:
     image: prom/prometheus:v3.16.0
+    logging: *logging
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -195,6 +210,7 @@ services:
   node-exporter:
     # Matériel de l'hôte Docker : CPU, mémoire, disque, réseau (sur macOS : la VM Docker).
     image: prom/node-exporter:v1.13.1
+    logging: *logging
     command: ["--path.rootfs=/host"]
     volumes:
       - /:/host:ro
@@ -203,6 +219,7 @@ services:
 
   grafana:
     image: grafana/grafana:13.3.3
+    logging: *logging
     environment:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
@@ -225,6 +242,7 @@ services:
     # Reçoit les traces en OTLP (4318) et les affiche (16686). Stockage en mémoire (démo).
     # 2.20 : dernière version qui sert l'API HTTP lue par la source de données Grafana.
     image: jaegertracing/jaeger:2.20.0
+    logging: *logging
     ports:
       - "127.0.0.1:${JAEGER_PORT:-16686}:16686"
     restart: unless-stopped
@@ -233,6 +251,7 @@ services:
   elasticsearch:
     profiles: ["logs"]
     image: elasticsearch:9.5.7
+    logging: *logging
     environment:
       discovery.type: single-node
       xpack.security.enabled: "false"   # démo locale, port non publié : en prod, TLS + utilisateurs
@@ -254,6 +273,7 @@ services:
   logstash:
     profiles: ["logs"]
     image: logstash:9.5.7
+    logging: *logging
     environment:
       LS_JAVA_OPTS: -Xms256m -Xmx256m
     volumes:
@@ -272,6 +292,7 @@ services:
   kibana:
     profiles: ["logs"]
     image: kibana:9.5.7
+    logging: *logging
     environment:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
     ports:
@@ -295,6 +316,7 @@ services:
     # Crée la vue de données « livraison-logs-* » dans Kibana (une fois, idempotent).
     profiles: ["logs"]
     image: curlimages/curl:8.17.0
+    logging: *logging
     command:
       - -sS
       - --fail-with-body
@@ -317,6 +339,7 @@ services:
     profiles: ["mlflow"]
     # Même version que mlflow-skinny (requirements.txt) : même schéma de base.
     image: ghcr.io/mlflow/mlflow:v3.16.1
+    logging: *logging
     # Un seul worker : l'interface sert un utilisateur à la fois (4 workers = ~1,8 Go de RAM).
     command: ["mlflow", "server", "--backend-store-uri", "sqlite:////data/mlflow.db",
               "--host", "0.0.0.0", "--port", "5000", "--workers", "1"]
@@ -335,6 +358,7 @@ services:
   rabbitmq:
     profiles: ["streaming"]
     image: rabbitmq:4.4-management
+    logging: *logging
     # Nom d'hôte fixe : RabbitMQ range ses données sous le nom du nœud (rabbit@rabbitmq).
     hostname: rabbitmq
     secrets:
@@ -417,6 +441,7 @@ services:
   postgres:
     profiles: ["erp"]
     image: postgres:17-alpine
+    logging: *logging
     environment:
       POSTGRES_DB: livraison_express
       POSTGRES_USER: livraison
@@ -435,6 +460,7 @@ services:
     profiles: ["erp"]
     build:
       context: erp_simulator
+    logging: *logging
     # Le simulateur du cours lit MONGO_URI et POSTGRES_DSN : on les remplit depuis les secrets
     # au démarrage, pour qu'aucun mot de passe n'apparaisse dans ce fichier ni dans `docker inspect`.
     entrypoint:
