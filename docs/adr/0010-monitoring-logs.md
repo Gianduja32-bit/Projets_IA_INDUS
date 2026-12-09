@@ -95,7 +95,8 @@ défaut est `INFO` (`DEBUG` multiplierait le volume).
 - ELK est la brique la plus lourde du projet (environ 2,5 Go de RAM).
 - Elasticsearch tourne sans sécurité (`xpack.security.enabled=false`) en démonstration.
 - L'adresse IP de l'appelant est une donnée personnelle si l'appelant est une personne :
-  elle impose une durée de conservation (RGPD, à traiter au cours suivant).
+  elle impose une durée de conservation (RGPD : voir [docs/rgpd.md](../rgpd.md), qui fait
+  aussi tourner la sortie standard des conteneurs, auparavant gardée sans limite).
 
 **Suivi**
 

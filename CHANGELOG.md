@@ -30,6 +30,9 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 - CI ([docs/ci-cd.md](docs/ci-cd.md), schémas du pipeline du code et du modèle) :
   - job `etl` : test du pipeline de données sur de vrais MongoDB et RabbitMQ (ERP → qualité des données → entraînement contrôlé → prédiction) ;
   - job `docker` : tests dans l'image, image de production, validation des fichiers compose.
+- Brouillons à compléter après le cours du 10/12 :
+  - [docs/rgpd.md](docs/rgpd.md) : inventaire des données, durées de conservation, droits des personnes, article 22, règlement IA, analyse d'impact ;
+  - [docs/budget.md](docs/budget.md) : dimensionnement mesuré, scénarios AWS, coût humain, leviers FinOps.
 
 ### Changed
 - La sortie standard de tous les conteneurs de prod tourne à 10 Mo × 3 (`x-logging`). Le journal des accès nginx, qui contient les adresses IP, était gardé sans limite par Docker.
