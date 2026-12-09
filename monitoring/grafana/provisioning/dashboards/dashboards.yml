@@ -1,0 +1,9 @@
+# Tableaux de bord chargés depuis des fichiers JSON versionnés dans le dépôt.
+apiVersion: 1
+providers:
+  - name: livraison-express
+    folder: Livraison Express
+    type: file
+    disableDeletion: true
+    options:
+      path: /etc/grafana/dashboards

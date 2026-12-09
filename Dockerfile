@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# ---- Étape 1 : build (image lourde : dépendances + entraînement du modèle) ----
+# ---- Étape 1 : build (image lourde : dépendances et paquet de l'application) ----
 FROM python:3.13-slim AS builder
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /build
@@ -38,8 +38,12 @@ ENV PATH=/opt/venv/bin:$PATH \
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 
 COPY --from=builder /opt/venv /opt/venv
-# /data : volume partagé trainer -> api (modèle) ; créé ici pour appartenir à l'utilisateur app.
-RUN mkdir /data && chown app /data
+# Volumes partagés, créés ici pour appartenir à l'utilisateur app (le reste est en lecture seule) :
+#   /data                : modèle et runs MLflow (trainer -> api) ;
+#   /var/log/livraison   : logs JSON lus par Logstash (ADR-0010) ;
+#   /var/lib/livraison   : dernière commande publiée par le publisher temps réel (ADR-0012).
+RUN mkdir /data /var/log/livraison /var/lib/livraison \
+    && chown app /data /var/log/livraison /var/lib/livraison
 WORKDIR /app
 USER app
 

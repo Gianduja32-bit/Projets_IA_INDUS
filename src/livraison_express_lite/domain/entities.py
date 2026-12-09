@@ -1,11 +1,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 
 
 @dataclass(frozen=True)
 class OrderEntity:
+    """Une commande de l'ERP, telle que l'application la manipule.
+
+    C'est aussi le corps attendu par `POST /predict` (validé par FastAPI). Les variables du
+    modèle sont listées dans `FEATURE_COLUMNS` ; `order_id` et `order_date` servent à
+    identifier et dater la commande, jamais à prédire.
+    """
+
     hour: int
     day_of_week: int
     weekend: int
@@ -19,6 +26,9 @@ class OrderEntity:
     delivery_zone: str
     customer_type: str
     order_id: str | None = None
+    # Date de la commande dans l'ERP : sert au tri des livraisons du jour (ADR-0012),
+    # jamais au modèle (le contrat des variables est FEATURE_COLUMNS).
+    order_date: date | None = None
 
 
 @dataclass(frozen=True)

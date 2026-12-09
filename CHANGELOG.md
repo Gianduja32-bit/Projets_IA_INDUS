@@ -4,6 +4,52 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### Added
+- Monitoring (cours 7, ADR 0008 à 0011) :
+  - métriques Prometheus sur `GET /metrics` (SLI de l'API, modèle en service), node-exporter pour le matériel, règles d'alerte SLO (latence p95 < 0,2 s, disponibilité > 99,9 %) et tableau de bord Grafana provisionné ;
+  - traces OpenTelemetry exportées vers Jaeger (API, prédiction, étapes de l'entraînement, MongoDB), en-tête `X-Trace-Id` ;
+  - logs JSON corrélés par `trace_id`, centralisés dans Elasticsearch par Logstash et consultés dans Kibana (profil `logs`) ;
+  - interface MLflow pour l'historique des entraînements (profil `mlflow`).
+- Contrôle qualité avant publication d'un modèle : ROC AUC minimale et non-régression par rapport au modèle en service ; un modèle refusé n'est pas publié (code de sortie 3, tâche Airflow « skipped »).
+- Fiche du modèle (`model_card.json`) écrite à côté du modèle.
+- Alertes de dérive des prédictions et de modèle périmé.
+- Sécurité (cours 2, [ADR 0007](docs/adr/0007-securite-acces-et-secrets.md)) :
+  - clés d'API (`X-API-Key`) avec rôles `user` / `admin`, empreintes SHA-256, expiration à 90 jours et rotation à chaud (`create-api-key`) ;
+  - route `GET /model` (fiche du modèle, rôle admin) ;
+  - reverse proxy nginx avec limitation de débit ;
+  - MongoDB authentifiée (comptes `erp_writer` et `app_reader`) ;
+  - secrets Docker générés par `scripts/init-secrets.sh` ;
+  - alertes et panneaux Grafana sur les refus d'accès et l'expiration des clés ;
+  - Dependabot.
+
+- Temps réel (cours 6, [ADR 0012](docs/adr/0012-temps-reel-file-des-livraisons.md)), profil `streaming` :
+  - le publisher (`publish-orders`) envoie chaque nouvelle commande du jour, avec sa prédiction, dans la file quorum RabbitMQ `livraisons_du_jour` (messages persistants, confirmations, reprise par checkpoint) ;
+  - l'interface du logisticien (`logistician`, port 8090) affiche le tableau en direct (SSE), notifie les commandes express et permet de marquer une livraison préparée ;
+  - métriques, alertes `temps-reel` et rangée Grafana dédiées ; une trace Jaeger relie publisher, API et logisticien.
+- `OrderEntity.order_date` (facultatif, ignoré par le modèle) et lecture incrémentale des commandes (`get_orders_after`, `get_last_order_id`).
+- CI ([docs/ci-cd.md](docs/ci-cd.md), schémas du pipeline du code et du modèle) :
+  - job `etl` : test du pipeline de données sur de vrais MongoDB et RabbitMQ (ERP → qualité des données → entraînement contrôlé → prédiction) ;
+  - job `docker` : tests dans l'image, image de production, validation des fichiers compose.
+- Brouillons à compléter après le cours du 10/12 :
+  - [docs/rgpd.md](docs/rgpd.md) : inventaire des données, durées de conservation, droits des personnes, article 22, règlement IA, analyse d'impact ;
+  - [docs/budget.md](docs/budget.md) : dimensionnement mesuré, scénarios AWS, coût humain, leviers FinOps.
+
+### Changed
+- La sortie standard de tous les conteneurs de prod tourne à 10 Mo × 3 (`x-logging`). Le journal des accès nginx, qui contient les adresses IP, était gardé sans limite par Docker.
+- La supervision (Prometheus, Grafana, Jaeger, node-exporter) fait partie de la pile de prod par défaut.
+- La documentation interactive (`/docs`) n'est plus servie quand `ENVIRONMENT=prod`.
+- `mlflow-skinny` est épinglé (3.16.1) pour rester compatible avec le serveur MLflow.
+- En prod, l'API n'est plus publiée directement : elle passe par le proxy (`API_PORT`). Elle refuse de démarrer sans `API_KEYS_FILE`.
+- Aucun mot de passe en clair dans `docker-compose.prod.yml`. **Migration** : lancez `./scripts/init-secrets.sh`, puis recréez les volumes (`docker compose -f docker-compose.prod.yml down -v`) pour que MongoDB, PostgreSQL et Grafana prennent les nouveaux mots de passe.
+- L'application ne crée plus d'index MongoDB : le schéma appartient à l'ERP, et l'application n'a que le droit de lecture.
+- Airflow est lié à `127.0.0.1`.
+- `scripts/init-secrets.sh` est idempotent : relancé après une mise à jour, il n'ajoute que les secrets manquants.
+- L'alerte `ModeleNonCharge` ne porte plus que sur l'API (`job="api"`).
+- `pika` est épinglé `<2` : `BlockingConnection`, l'API du cours, est supprimée en pika 2.0.
+- La version du paquet est lue depuis `pyproject.toml` (`__version__`).
+
 ## [0.2.0] - 2026-11-17
 
 ### Added
@@ -36,6 +82,7 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 ### Changed
 - Remplacement du package `express_delivery` par la correction du cours (`livraison_express_lite`).
 
-[Unreleased]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/releases/tag/v0.1.0

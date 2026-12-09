@@ -1,4 +1,6 @@
 """Tests du MongoOrderRepository avec une base simulée en mémoire (mongomock)."""
+from datetime import date, datetime
+
 import mongomock
 import pytest
 
@@ -36,7 +38,7 @@ def test_get_inconnu_renvoie_none(repository):
 
 
 def test_ignore_les_champs_hors_entite(repository):
-    repository._collection.insert_one({**_order("ERP-2").__dict__, "order_date": "2025-01-01"})
+    repository._collection.insert_one({**_order("ERP-2").__dict__, "etl_loaded_at": "2025-01-01"})
     assert repository.get("ERP-2").order_id == "ERP-2"
 
 
@@ -46,3 +48,22 @@ def test_training_data_alignes(repository):
     orders, labels = repository.get_training_data()
     assert len(orders) == len(labels) == 20
     assert set(labels) <= {0, 1}
+
+
+def test_date_de_commande_relue_comme_une_date(repository):
+    repository._collection.insert_one(
+        {**_order("ERP-3").__dict__, "order_date": datetime(2026, 12, 9)}  # format de l'ERP
+    )
+    assert repository.get("ERP-3").order_date == date(2026, 12, 9)
+
+
+def test_lecture_incrementale_des_commandes_du_jour(repository):
+    today, yesterday = date(2026, 12, 9), date(2026, 12, 8)
+    for number, day in [(1, yesterday), (2, today), (3, today), (4, yesterday), (5, today)]:
+        repository.save(_order(f"ERP-{number:08d}", order_date=day))
+    assert repository.get_last_order_id() == "ERP-00000005"
+    new_today = repository.get_orders_after("ERP-00000002", limit=10, since=today)
+    assert [o.order_id for o in new_today] == ["ERP-00000003", "ERP-00000005"]
+    assert [o.order_id for o in repository.get_orders_after(None, limit=2)] == [
+        "ERP-00000001", "ERP-00000002"
+    ]

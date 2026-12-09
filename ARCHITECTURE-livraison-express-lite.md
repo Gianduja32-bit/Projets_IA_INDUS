@@ -47,39 +47,63 @@ Ce document décrit  `src/livraison_express_lite/`.
 
 ```text
 src/livraison_express_lite/
-├── __init__.py
+├── __init__.py                  # __version__ lue dans pyproject.toml
 ├── __main__.py                  # point d'entrée python -m
-├── cli.py                       # serve, train, predict
-├── config.py                    # configuration par environnement
+├── cli.py                       # serve, train, predict, count, create-api-key,
+│                                # publish-orders, logistician
+├── config.py                    # configuration : variables, .env, secrets Docker
 ├── domain/
-│   ├── entities.py              # commande, prédiction, model card
-│   └── exceptions.py
+│   ├── entities.py              # commande, prédiction, fiche du modèle
+│   ├── eligibility_rule.py      # règle métier qui produit le label express_eligible
+│   └── exceptions.py            # dont ModelRejectedError (contrôle qualité)
 ├── core/
 │   ├── core.py                  # racine de composition
 │   └── learning/
 │       ├── ml_pipeline.py       # prétraitement + classifieur
 │       ├── ml_predict.py        # prédiction
-│       ├── ml_trainer.py        # entraînement et métriques
+│       ├── ml_trainer.py        # entraînement, métriques, run MLflow
+│       ├── quality_gate.py      # contrôle qualité avant publication (ADR-0011)
 │       ├── order_feature.py     # contrat des features
 │       └── train_test_splitter.py
 ├── infrastructure/
 │   ├── order_repository.py      # interface de stockage des commandes
+│   ├── order_repository_factory.py   # memory:// ou mongodb://
 │   ├── model_repository.py      # interface de stockage du modèle
-│   └── implementation/dev/
-│       ├── order_generator.py
-│       ├── in_memory_order_repository.py
-│       └── in_memory_model_repository.py
-└── api/
-    └── app.py                   # FastAPI et endpoints
+│   └── implementation/
+│       ├── mongo_order_repository.py # commandes de l'ERP (ADR-0006)
+│       └── dev/
+│           ├── order_generator.py
+│           ├── in_memory_order_repository.py
+│           └── in_memory_model_repository.py   # FileModelRepository (joblib + fiche)
+├── api/
+│   ├── app.py                   # FastAPI, endpoints, middleware de mesure
+│   └── security.py              # clés d'API, rôles, rotation (ADR-0007)
+├── observability/               # cours 7, ADR-0008 à 0011
+│   ├── metrics.py               # métriques Prometheus (SLI, modèle, sécurité)
+│   ├── tracing.py               # traces OpenTelemetry -> Jaeger
+│   └── structured_logging.py    # logs JSON corrélés par trace_id
+└── streaming/                   # cours 6, ADR-0012
+    ├── messages.py              # message « livraison à préparer », versionné
+    ├── broker.py                # RabbitMQ : file quorum, publication confirmée
+    ├── publisher.py             # nouvelles commandes -> prédiction -> file
+    ├── board.py                 # tableau des livraisons, diffusion vers les pages
+    ├── logistician.py           # consommateur + interface web (SSE)
+    └── static/logistician.html  # page du logisticien
 ```
+
+Autour du paquet : `deploy/` (nginx, initialisation de MongoDB), `monitoring/` (Prometheus,
+Grafana, Logstash), `orchestrator/` (DAG Airflow), `scripts/init-secrets.sh`,
+`erp_simulator/` (ERP du cours, externe à l'application) et `docs/` (ADR, CI/CD).
 
 | Couche | Question | Exemples |
 |---|---|---|
 | `domain` | Qu'est-ce qu'une commande ou prédiction ? | `OrderEntity`, `PredictionEntity` |
 | `core/learning` | Comment transformer les données et utiliser le modèle ? | `MLPipeline`, `MLPredict` |
 | `infrastructure` | Où sont les données et l'artefact ? | mémoire, fichier Joblib |
-| `api` | Comment exposer le service HTTP ? | FastAPI, `/predict` |
+| `api` | Comment exposer le service HTTP, et à qui ? | FastAPI, `/predict`, clés d'API |
 | `cli` | Comment lancer un job ou une prédiction ? | `serve`, `train`, `predict` |
+| `observability` | Comment savoir si tout va bien, et sinon pourquoi ? | métriques, traces, logs |
+| `streaming` | Comment prévenir le logisticien en temps réel ? | RabbitMQ, SSE |
 | `config` | Comment changer le comportement sans modifier le code ? | `.env`, variables |
 
 ---
@@ -349,13 +373,20 @@ Le chargement au démarrage évite de relire le fichier à chaque requête. Le c
 
 ## 13. API FastAPI
 
-`api/app.py` crée l'application et tente de charger le modèle une fois.
+`api/app.py` crée l'application, charge le modèle s'il existe et le recharge dès qu'un
+réentraînement publie un nouveau fichier. En prod, l'API est derrière le reverse proxy nginx
+et exige une clé d'API (`api/security.py`, ADR-0007).
 
-| Endpoint | Méthode | Fonction | Cas d'erreur |
-|---|---:|---|---|
-| `/health` | GET | processus vivant | normalement 200 |
-| `/health/ready` | GET | modèle disponible | 503 si absent |
-| `/predict` | POST | prédire une commande | 503 si modèle absent |
+| Endpoint | Méthode | Accès | Fonction | Cas d'erreur |
+|---|---:|---|---|---|
+| `/health` | GET | public | processus vivant | normalement 200 |
+| `/health/ready` | GET | public | modèle disponible | 503 si absent |
+| `/predict` | POST | rôles `user`, `admin` | prédire une commande | 401 / 403 (clé), 422 (commande invalide), 503 si modèle absent |
+| `/model` | GET | rôle `admin` | fiche du modèle en service | 404 si aucune fiche |
+| `/metrics` | GET | réseau interne | métriques Prometheus | bloqué par le proxy |
+
+Un middleware mesure chaque requête (durée, statut, route), écrit un log d'accès JSON et
+renvoie l'en-tête `X-Trace-Id`, qui permet de retrouver la trace et les logs de la requête.
 
 Exemple de requête :
 
@@ -508,23 +539,31 @@ Les colonnes sont définies une fois dans `order_feature.py`. La conversion comm
 
 ## 18. Limites et trajectoire de production
 
-La version lite est pédagogique. Ses limites sont :
+Le projet est parti d'une version pédagogique minimale. Le tableau dit ce qui a été traité
+depuis, et où.
 
-1. les commandes en mémoire sont perdues au redémarrage ;
-2. le singleton complique configuration et tests parallèles ;
-3. le modèle est local, sans rollback ;
-4. le contrat HTTP est minimal ;
-5. authentification, autorisation et rate limiting ne sont pas traités ;
-6. supervision et dérive des données restent à construire ;
-7. la version du modèle est une métadonnée, pas encore une vraie résolution de versions.
+| Limite de départ | État | Où |
+|---|---|---|
+| commandes en mémoire, perdues au redémarrage | ✅ MongoDB, alimentée par l'ERP | ADR-0001, ADR-0006 |
+| modèle local, sans contrôle ni retour arrière | ✅ contrôle qualité avant publication, ancien modèle conservé, historique MLflow, image versionnée | ADR-0002, ADR-0005, ADR-0011 |
+| authentification, autorisation, limitation de débit absentes | ✅ clés d'API à rôles, reverse proxy, secrets | ADR-0007 |
+| supervision et dérive à construire | ✅ métriques et SLO, traces, logs, alertes de dérive | ADR-0008 à 0011 |
+| aucun temps réel | ✅ file RabbitMQ et interface du logisticien | ADR-0012 |
+| `Core` est un singleton | ⚠️ inchangé : complique la configuration et les tests parallèles | section 12 |
+| version du modèle = métadonnée | ⚠️ pas encore de registre de modèles (MLflow Model Registry) | ADR-0002 |
+| pas d'historique des prédictions | ⚠️ seulement les métriques agrégées et les logs | ADR-0010 |
+| HTTPS, haute disponibilité | 🔜 au passage au cloud (ALB, plusieurs instances) | ADR-0004, ADR-0005 |
+| conformité RGPD, budget | ⚠️ brouillons à compléter après le cours du 10/12 ; rotation des logs des conteneurs faite | [docs/rgpd.md](docs/rgpd.md), [docs/budget.md](docs/budget.md) |
 
 ```mermaid
 flowchart LR
-    A[Version lite] --> B[Repository persistant]
-    B --> C[Model registry]
-    C --> D[Historique des prédictions]
-    D --> E[Monitoring et alertes]
-    E --> F[Déploiement reproductible]
+    A[Version lite] --> B[Repository MongoDB ✅]
+    B --> C[Contrôle qualité + MLflow ✅]
+    C --> D[Sécurité ✅]
+    D --> E[Monitoring et alertes ✅]
+    E --> F[Temps réel ✅]
+    F --> G[Registre de modèles 🔜]
+    G --> H[Cloud : HTTPS, haute disponibilité 🔜]
 ```
 
 Chaque étape doit être motivée par un besoin, testée par un contrat et documentée par une décision d'architecture.
