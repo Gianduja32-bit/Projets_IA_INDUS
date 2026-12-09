@@ -18,7 +18,7 @@ jobs:
       matrix:
         python-version: ["3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
@@ -55,7 +55,7 @@ jobs:
       MONGO_TEST_URI: mongodb://localhost:27017
       RABBITMQ_TEST_URL: amqp://guest:guest@localhost:5672/%2F
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -91,7 +91,7 @@ jobs:
     name: image Docker (tests dans l'image, compose)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Tests dans l'image (étape test du Dockerfile)
         run: docker build --target test .
       - name: Image de production (non publiée ici, voir release.yml)
