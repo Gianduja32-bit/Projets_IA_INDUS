@@ -31,3 +31,72 @@ jobs:
         run: ruff check src tests
       - name: Tests
         run: pytest -q
+
+  # Pipeline de données de bout en bout sur de vrais services :
+  # ERP -> MongoDB (extraction) -> règle métier + variables (transformation)
+  # -> modèle contrôlé et sauvegardé (chargement) -> prédiction, et file temps réel.
+  etl:
+    name: pipeline de données (MongoDB, RabbitMQ, entraînement)
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:8
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      rabbitmq:
+        image: rabbitmq:4.4-management
+        ports: ["5672:5672"]
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s --health-timeout 10s --health-retries 12
+    env:
+      MONGO_TEST_URI: mongodb://localhost:27017
+      RABBITMQ_TEST_URL: amqp://guest:guest@localhost:5672/%2F
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install dependencies (application + simulateur ERP)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]" -r erp_simulator/requirements.txt
+
+      - name: Extraction - l'ERP écrit 2 000 commandes dans MongoDB
+        working-directory: erp_simulator
+        env:
+          MONGO_URI: mongodb://localhost:27017
+          SEED_ORDERS: "2000"
+        run: python seed_mongo.py
+
+      - name: Qualité des données, lecture incrémentale et file RabbitMQ
+        run: pytest -q -m integration
+
+      - name: Transformation et chargement - entraînement sur MongoDB, contrôle qualité, prédiction
+        env:
+          ORDER_REPOSITORY_URL: mongodb://localhost:27017
+          MODEL_PATH: ${{ runner.temp }}/model/express_delivery_model.joblib
+          MLFLOW_TRACKING_URI: sqlite:///${{ runner.temp }}/mlflow.db
+        run: |
+          test "$(python -m livraison_express_lite count | tail -n 1)" -eq 2000
+          # Code 3 = modèle refusé par le contrôle qualité (ROC AUC < 0,70) : le job échoue.
+          python -m livraison_express_lite train
+          test -f "$(dirname "$MODEL_PATH")/model_card.json"
+          python -m livraison_express_lite predict --file order.json
+
+  docker:
+    name: image Docker (tests dans l'image, compose)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests dans l'image (étape test du Dockerfile)
+        run: docker build --target test .
+      - name: Image de production (non publiée ici, voir release.yml)
+        run: docker build --target runtime -t livraison-express-lite:ci .
+      - name: Fichiers Docker Compose valides
+        run: |
+          docker compose -f docker-compose.test.yml config -q
+          docker compose -f docker-compose.prod.yml --profile "*" config -q
