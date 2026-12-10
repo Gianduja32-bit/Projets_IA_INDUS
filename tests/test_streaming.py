@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from livraison_express_lite.config import Settings
 from livraison_express_lite.domain.entities import OrderEntity
 from livraison_express_lite.infrastructure.implementation.dev.in_memory_order_repository import (
     InMemoryOrderRepository,
@@ -243,6 +244,42 @@ def test_consommateur_acquitte_apres_inscription():
     assert board.counts()["express_to_prepare"] == 1
 
 
+# ---------------------------------------------------------------- broker : durée de vie
+
+
+class _FakeConnection:
+    """Connexion AMQP factice : enregistre les messages publiés sur son unique canal."""
+
+    is_open = True
+
+    def __init__(self):
+        self.published: list[dict] = []
+        self._channel = SimpleNamespace(
+            is_closed=False,
+            queue_declare=lambda **kwargs: None,
+            confirm_delivery=lambda: None,
+            basic_publish=lambda **kwargs: self.published.append(kwargs),
+        )
+
+    def channel(self):
+        return self._channel
+
+    def close(self):
+        self.is_open = False
+
+
+@pytest.mark.parametrize(("hours", "expiration"), [(24, "86400000"), (0, None)])
+def test_duree_de_vie_des_messages(monkeypatch, hours, expiration):
+    """Une livraison non lue expire après 24 h (RGPD, ADR-0013) ; 0 = pas d'expiration."""
+    from livraison_express_lite.streaming import broker
+
+    connection = _FakeConnection()
+    monkeypatch.setattr(broker, "connect", lambda url, name: connection)
+    publisher = broker.QueuePublisher("amqp://test", "file", message_ttl_seconds=hours * 3600)
+    publisher.publish(b"{}", message_id="ERP-00000001", headers={})
+    assert connection.published[0]["properties"].expiration == expiration
+
+
 # ---------------------------------------------------------------- interface web
 
 
@@ -259,3 +296,12 @@ def test_interface_du_logisticien():
         metrics = client.get("/metrics").text
         assert 'logistician_deliveries_to_prepare{express="true"} 0.0' in metrics
         assert "model_loaded" not in metrics  # registre séparé de celui de l'API
+
+
+def test_contact_du_dpo_en_bas_de_page():
+    """Le contact du DPO est affiché (cours 8) et échappé comme toute valeur insérée."""
+    settings = Settings(dpo_email="dpo@exemple.fr<b>")
+    with TestClient(create_logistician_app(settings, consume=False)) as client:
+        page = client.get("/").text
+    assert "mailto:dpo@exemple.fr&lt;b&gt;" in page
+    assert "{{DPO_EMAIL}}" not in page and "dpo@exemple.fr<b>" not in page

@@ -54,6 +54,8 @@
            box-shadow: 0 8px 24px rgba(16, 24, 40, .25); border-left: 6px solid var(--express-bord); }
   .toast strong { display: block; margin-bottom: 2px; }
   .masque { display: none; }
+  footer { padding: 4px 24px 24px; color: var(--discret); font-size: 12px; }
+  footer a { color: inherit; }
 </style>
 </head>
 <body>
@@ -91,6 +93,12 @@
     <div id="vide" class="vide">En attente des commandes de l'ERP…</div>
   </div>
 </main>
+
+<footer>
+  Données personnelles : les commandes affichées sont pseudonymisées (ni nom, ni adresse) et ne
+  servent qu'à la préparation du jour. Une question sur ces données : délégué à la protection
+  des données (DPO), <a href="mailto:{{DPO_EMAIL}}">{{DPO_EMAIL}}</a>.
+</footer>
 
 <div id="notifications" role="status" aria-live="polite"></div>
 
