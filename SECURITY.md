@@ -7,7 +7,7 @@
 | dernière version `0.x` publiée | oui |
 | versions antérieures | non |
 
-Les cycles de vie des dépendances (Python, images de base) sont à suivre sur [endoflife.date](https://endoflife.date).
+Les fins de support des dépendances (Python, Airflow, images de base) sont suivies dans [docs/fins-de-support.md](docs/fins-de-support.md), à partir d'[endoflife.date](https://endoflife.date).
 
 ## Signaler une vulnérabilité
 
@@ -60,3 +60,5 @@ Détail et justification : [ADR 0007](docs/adr/0007-securite-acces-et-secrets.md
 L'API relit le fichier sans redémarrage. Remettez la nouvelle clé au client : l'ancienne reste valide jusqu'à sa date d'expiration. L'alerte `CleApiBientotExpiree` prévient 7 jours avant.
 
 En cas de fuite, révoquez la clé en retirant sa ligne de `secrets/api-keys/api_keys.json` : le refus est immédiat.
+
+Si des données personnelles ont pu être lues, c'est une **violation de données** au sens du RGPD : prévenez le délégué à la protection des données dans l'heure. La CNIL doit être notifiée dans les 72 heures. La procédure est au § 11 du [dossier RGPD](docs/rgpd.md).

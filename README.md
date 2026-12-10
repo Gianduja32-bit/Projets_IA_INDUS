@@ -149,18 +149,36 @@ Ouvrir ensuite http://localhost:8090. `BATCH_SIZE` et `INTERVAL_SECONDS` ralenti
 
 Les choix et les seuils sont décrits dans les ADR [0008](docs/adr/0008-monitoring-metriques.md) (métriques), [0009](docs/adr/0009-monitoring-traces.md) (traces), [0010](docs/adr/0010-monitoring-logs.md) (logs) et [0011](docs/adr/0011-monitoring-performance-ml.md) (performance du ML).
 
+## Données personnelles et coûts
+
+- **Données personnelles** ([ADR 0013](docs/adr/0013-donnees-personnelles.md), [dossier RGPD](docs/rgpd.md)) :
+  - les commandes sont pseudonymisées : ni nom, ni adresse ;
+  - chaque copie a une durée limitée, appliquée par l'outil : 24 h pour un message non lu
+    de la file, 30 jours pour les logs techniques, 1 an pour le journal des accès ;
+  - le contact du délégué à la protection des données (`DPO_EMAIL`) est affiché par
+    l'interface du logisticien et dans la documentation de l'API.
+- **Coûts** ([ADR 0012](docs/adr/0012-estimation-des-couts.md), [détail](docs/budget.md)) :
+  - en production, AWS en services managés, environ 330 $ par mois ;
+  - OVHcloud est l'alternative souveraine, pour environ 1 000 € de plus par an ;
+  - l'infrastructure la moins chère n'est pas la solution la moins chère : deux VPS coûtent
+    environ 15 fois moins que les services managés, mais leur exploitation, environ 9 600 €
+    par an, efface l'écart.
+- **Fins de support** ([docs/fins-de-support.md](docs/fins-de-support.md)) : Dependabot suit
+  les dépendances Python, les images Docker et les actions GitHub. Airflow 2 n'est plus
+  maintenu depuis avril 2026 : c'est la prochaine migration.
+
 ## Versions
 
 L'application suit [SemVer](https://semver.org/lang/fr/). L'historique est dans [CHANGELOG.md](CHANGELOG.md). Chaque release publie l'image `ghcr.io/gianduja32-bit/projets_ia_indus:X.Y.Z` (`APP_VERSION`).
 
 | Composant | Version |
 |---|---|
-| Python (image) | 3.13 (CI : 3.12 et 3.13) |
+| Python (image) | 3.13 (CI : 3.12, 3.13 et 3.14) |
 | FastAPI / scikit-learn / pydantic | validé avec 0.142 / 1.9 / 2.13 |
 | MLflow (`mlflow-skinny` et serveur) | 3.16.1 (épinglé) |
 | pika (client RabbitMQ) | 1.x (`<2`) |
 | MongoDB / PostgreSQL | 8 / 17 |
-| Airflow | 2.10.5 |
+| Airflow | 2.10.5 (hors support depuis le 22/04/2026, voir [fins de support](docs/fins-de-support.md)) |
 | RabbitMQ | 4.4 |
 | nginx (non root) | 1.30 |
 | Prometheus / node-exporter / Grafana | 3.16.0 / 1.13.1 / 13.3.3 |
@@ -176,7 +194,7 @@ pytest                                  # tests unitaires ; les tests d'intégra
 
 La CI GitHub Actions exécute à chaque push et pull request trois jobs ([docs/ci-cd.md](docs/ci-cd.md)) :
 
-- lint et tests (Python 3.12 et 3.13) ;
+- lint et tests (Python 3.12, 3.13 et 3.14) ;
 - pipeline de données sur de vrais MongoDB et RabbitMQ (ERP → qualité des données → entraînement contrôlé → prédiction) ;
 - tests dans l'image Docker.
 
@@ -187,10 +205,11 @@ Une GitHub Release publie l'image sur GHCR.
 | Document | Contenu |
 |---|---|
 | [ARCHITECTURE-livraison-express-lite.md](ARCHITECTURE-livraison-express-lite.md) | couches, objets métier, pipeline ML, API, limites |
-| [docs/adr/](docs/adr/README.md) | décisions d'architecture (stockage, déploiement, sécurité, monitoring, temps réel) |
+| [docs/adr/](docs/adr/README.md) | décisions d'architecture (stockage, déploiement, sécurité, monitoring, coûts, données personnelles, temps réel) |
 | [docs/ci-cd.md](docs/ci-cd.md) | environnements, pipeline du code et du modèle, déploiement, retour arrière |
-| [docs/rgpd.md](docs/rgpd.md) | brouillon : inventaire des données, durées de conservation, droits, article 22 et règlement IA |
-| [docs/budget.md](docs/budget.md) | brouillon : dimensionnement mesuré, scénarios AWS, coût humain, leviers FinOps |
+| [docs/rgpd.md](docs/rgpd.md) | dossier RGPD : inventaire et conservation des données, droits, article 22, règlement IA, analyse d'impact, violation de données |
+| [docs/budget.md](docs/budget.md) | détail des coûts : dimensionnement mesuré, prix OVHcloud et AWS, scénarios, coût humain, leviers FinOps |
+| [docs/fins-de-support.md](docs/fins-de-support.md) | fin de support de chaque composant, processus de mise à jour |
 | [SECURITY.md](SECURITY.md) | politique de sécurité, rotation des clés |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | GitFlow, Conventional Commits, pull requests |
 
