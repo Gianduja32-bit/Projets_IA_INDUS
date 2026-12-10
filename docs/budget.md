@@ -39,7 +39,7 @@ Sans ELK, elle tient en **1,4 Gio**.
 
 La moyenne reste sous 5 % d'un cœur. On observe des pics brefs de RabbitMQ et de MongoDB
 (tâches de fond périodiques). La chaîne temps réel a traité **190 commandes par seconde**
-([ADR 0012](adr/0012-temps-reel-file-des-livraisons.md)), soit 16 millions par jour :
+([ADR 0014](adr/0014-temps-reel-file-des-livraisons.md)), soit 16 millions par jour :
 le CPU n'est pas la contrainte, la mémoire l'est.
 
 ### Stockage

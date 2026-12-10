@@ -80,7 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     subcommands.add_parser(
         "publish-orders",
-        help="Publier en continu les nouvelles commandes du jour dans RabbitMQ (ADR-0012).",
+        help="Publier en continu les nouvelles commandes du jour dans RabbitMQ (ADR-0014).",
     )
 
     logistician = subcommands.add_parser(

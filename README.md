@@ -45,7 +45,7 @@ flowchart LR
 
 - L'entraînement est un **job**. L'API recharge le nouveau modèle sans redémarrer, et seulement s'il passe le contrôle qualité.
 - Conception du code : [ARCHITECTURE-livraison-express-lite.md](ARCHITECTURE-livraison-express-lite.md).
-- Décisions d'architecture : [docs/adr/](docs/adr/README.md), de 0001 à 0012.
+- Décisions d'architecture : [docs/adr/](docs/adr/README.md), de 0001 à 0014.
 - Pipeline CI/CD : [docs/ci-cd.md](docs/ci-cd.md).
 
 ## Démarrage rapide
@@ -136,7 +136,7 @@ Ouvrir ensuite http://localhost:8090. `BATCH_SIZE` et `INTERVAL_SECONDS` ralenti
   - affiche les livraisons en direct ;
   - met en évidence les commandes express et les notifie ;
   - permet de marquer une livraison préparée.
-- Aucune commande n'est perdue si un composant redémarre ([ADR 0012](docs/adr/0012-temps-reel-file-des-livraisons.md)).
+- Aucune commande n'est perdue si un composant redémarre ([ADR 0014](docs/adr/0014-temps-reel-file-des-livraisons.md)).
 
 ## Supervision : d'une alerte à la cause
 

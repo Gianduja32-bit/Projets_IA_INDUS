@@ -1,4 +1,4 @@
-"""RabbitMQ : connexion, file `livraisons_du_jour` et publication confirmée (ADR-0012).
+"""RabbitMQ : connexion, file `livraisons_du_jour` et publication confirmée (ADR-0014).
 
 Garanties retenues (cours 6) :
 

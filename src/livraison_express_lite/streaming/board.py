@@ -1,4 +1,4 @@
-"""Tableau des livraisons du jour et diffusion en direct vers les navigateurs (ADR-0012).
+"""Tableau des livraisons du jour et diffusion en direct vers les navigateurs (ADR-0014).
 
 Le consommateur RabbitMQ (un thread) écrit dans le tableau ; les pages web (boucle asyncio
 de FastAPI) le lisent et reçoivent les nouveautés par Server-Sent Events. D'où un verrou

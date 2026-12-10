@@ -354,7 +354,7 @@ services:
       - "127.0.0.1:${MLFLOW_PORT:-5500}:5000"
     restart: unless-stopped
 
-  # ---- Temps réel (ADR-0012) : file des livraisons du jour et interface du logisticien ----
+  # ---- Temps réel (ADR-0014) : file des livraisons du jour et interface du logisticien ----
   rabbitmq:
     profiles: ["streaming"]
     image: rabbitmq:4.4-management

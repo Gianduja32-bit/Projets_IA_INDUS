@@ -22,7 +22,7 @@ scrape_configs:
     static_configs:
       - targets: ["localhost:9090"]
 
-  # Temps réel (profil `streaming`, ADR-0012) : ces cibles sont DOWN quand le profil est arrêté.
+  # Temps réel (profil `streaming`, ADR-0014) : ces cibles sont DOWN quand le profil est arrêté.
   # Middleware : RabbitMQ, métriques détaillées par file (messages en attente, consommateurs).
   - job_name: rabbitmq
     metrics_path: /metrics/per-object

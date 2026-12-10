@@ -6,6 +6,7 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 
 ### Changed
 - Dépendances proposées par Dependabot et vérifiées par la CI : `actions/checkout` et `actions/setup-python` v7, `pika` ≥ 1.5.1, simulateur ERP (`psycopg` 3.3.9, `pymongo` 4.20.2).
+- L'ADR temps réel est renuméroté 0014 (il portait le numéro 0012) : 0012 et 0013 reviennent aux deux ADR demandés au cours 8.
 
 ## [0.3.0] - 2026-12-09
 
@@ -27,7 +28,7 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
   - alertes et panneaux Grafana sur les refus d'accès et l'expiration des clés ;
   - Dependabot.
 
-- Temps réel (cours 6, [ADR 0012](docs/adr/0012-temps-reel-file-des-livraisons.md)), profil `streaming` :
+- Temps réel (cours 6, [ADR 0012, aujourd'hui 0014](docs/adr/0014-temps-reel-file-des-livraisons.md)), profil `streaming` :
   - le publisher (`publish-orders`) envoie chaque nouvelle commande du jour, avec sa prédiction, dans la file quorum RabbitMQ `livraisons_du_jour` (messages persistants, confirmations, reprise par checkpoint) ;
   - l'interface du logisticien (`logistician`, port 8090) affiche le tableau en direct (SSE), notifie les commandes express et permet de marquer une livraison préparée ;
   - métriques, alertes `temps-reel` et rangée Grafana dédiées ; une trace Jaeger relie publisher, API et logisticien.

@@ -1,4 +1,4 @@
-"""Publisher : chaque nouvelle commande du jour part dans la file, avec sa prédiction (ADR-0012).
+"""Publisher : chaque nouvelle commande du jour part dans la file, avec sa prédiction (ADR-0014).
 
 Boucle : lire les commandes arrivées après la dernière publiée -> demander à l'API si la
 commande est express -> publier le message -> mémoriser la commande (checkpoint).

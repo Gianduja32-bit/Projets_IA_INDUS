@@ -1,4 +1,4 @@
-"""Interface du logisticien : consomme la file et affiche les livraisons du jour (ADR-0012).
+"""Interface du logisticien : consomme la file et affiche les livraisons du jour (ADR-0014).
 
 - Un thread consomme `livraisons_du_jour`. L'acquittement est manuel et envoyé APRÈS
   l'inscription au tableau : un arrêt brutal entre les deux fait redélivrer le message,

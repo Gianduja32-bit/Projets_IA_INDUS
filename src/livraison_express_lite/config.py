@@ -74,7 +74,7 @@ class Settings(BaseSettings):
     # Fichier des empreintes de clés d'API (secret Docker) ; vide = contrôle d'accès désactivé.
     api_keys_file: str = ""
 
-    # --- Temps réel : file des livraisons du jour (ADR-0012) ---
+    # --- Temps réel : file des livraisons du jour (ADR-0014) ---
     # URL AMQP de RabbitMQ (secret Docker en prod : elle contient le mot de passe).
     rabbitmq_url: str = "amqp://localhost:5672/%2F"
     # File durable (quorum) lue par l'interface du logisticien.

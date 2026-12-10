@@ -1,4 +1,4 @@
-"""Tests du temps réel (ADR-0012) : message, publisher, tableau, consommateur et interface.
+"""Tests du temps réel (ADR-0014) : message, publisher, tableau, consommateur et interface.
 
 RabbitMQ n'est pas nécessaire : la file et le canal sont remplacés par des doublures. Le
 fonctionnement avec un vrai broker est vérifié dans Docker (profil `streaming`).

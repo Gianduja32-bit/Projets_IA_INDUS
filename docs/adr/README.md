@@ -28,4 +28,7 @@ conséquences. Chaque décision = un fichier numéroté, immuable une fois accep
 | [0009](0009-monitoring-traces.md) | Monitoring : traces (OpenTelemetry, Jaeger) | 7 | Accepté |
 | [0010](0010-monitoring-logs.md) | Monitoring : logs (JSON, ELK) | 7 | Accepté |
 | [0011](0011-monitoring-performance-ml.md) | Monitoring : performance du Machine Learning | 7 | Accepté |
-| [0012](0012-temps-reel-file-des-livraisons.md) | Temps réel : file des livraisons du jour (RabbitMQ) | 6 | Accepté |
+| [0014](0014-temps-reel-file-des-livraisons.md) | Temps réel : file des livraisons du jour (RabbitMQ) | 6 | Accepté |
+
+L'ADR temps réel portait le numéro 0012 jusqu'à la version 0.3.x. Il a été renuméroté 0014
+pour que les deux ADR demandés au cours 8 gardent les numéros 0012 et 0013 du sujet.

@@ -82,7 +82,7 @@ src/livraison_express_lite/
 │   ├── metrics.py               # métriques Prometheus (SLI, modèle, sécurité)
 │   ├── tracing.py               # traces OpenTelemetry -> Jaeger
 │   └── structured_logging.py    # logs JSON corrélés par trace_id
-└── streaming/                   # cours 6, ADR-0012
+└── streaming/                   # cours 6, ADR-0014
     ├── messages.py              # message « livraison à préparer », versionné
     ├── broker.py                # RabbitMQ : file quorum, publication confirmée
     ├── publisher.py             # nouvelles commandes -> prédiction -> file
@@ -548,7 +548,7 @@ depuis, et où.
 | modèle local, sans contrôle ni retour arrière | ✅ contrôle qualité avant publication, ancien modèle conservé, historique MLflow, image versionnée | ADR-0002, ADR-0005, ADR-0011 |
 | authentification, autorisation, limitation de débit absentes | ✅ clés d'API à rôles, reverse proxy, secrets | ADR-0007 |
 | supervision et dérive à construire | ✅ métriques et SLO, traces, logs, alertes de dérive | ADR-0008 à 0011 |
-| aucun temps réel | ✅ file RabbitMQ et interface du logisticien | ADR-0012 |
+| aucun temps réel | ✅ file RabbitMQ et interface du logisticien | ADR-0014 |
 | `Core` est un singleton | ⚠️ inchangé : complique la configuration et les tests parallèles | section 12 |
 | version du modèle = métadonnée | ⚠️ pas encore de registre de modèles (MLflow Model Registry) | ADR-0002 |
 | pas d'historique des prédictions | ⚠️ seulement les métriques agrégées et les logs | ADR-0010 |

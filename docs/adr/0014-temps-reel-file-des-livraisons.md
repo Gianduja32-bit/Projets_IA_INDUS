@@ -1,7 +1,10 @@
-# ADR 0012 — Temps réel : file des livraisons du jour et interface du logisticien
+# ADR 0014 — Temps réel : file des livraisons du jour et interface du logisticien
 
 - **Statut** : Accepté
 - **Date** : 2026-12-09
+- **Numéro** : 0012 jusqu'à la version 0.3.x. Renuméroté 0014 le 2026-12-10 pour suivre la
+  numérotation du cours 8, qui réserve 0012 aux coûts et 0013 aux données personnelles. Le
+  contenu n'a pas changé.
 - **Décideurs** : équipe projet `eligibilite-livraison-express`
 - **Code concerné** : `streaming/` (publisher, broker, logisticien), `docker-compose.prod.yml`
   (profil `streaming`), `monitoring/prometheus/` (groupe d'alertes `temps-reel`)
