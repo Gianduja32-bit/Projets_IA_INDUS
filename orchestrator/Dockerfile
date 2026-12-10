@@ -1,6 +1,6 @@
 # Orchestrateur Airflow qui réentraîne le modèle quand assez de nouvelles commandes sont arrivées.
 # Contexte de build : la racine du dépôt (docker compose ... build, voir docker-compose.prod.yml).
-FROM apache/airflow:2.10.5-python3.12
+FROM apache/airflow:3.4.0-python3.12
 
 # L'application vit dans son propre venv : ses dépendances (pandas, scikit-learn, SQLAlchemy 2...)
 # ne doivent pas entrer en conflit avec celles, épinglées, d'Airflow.
