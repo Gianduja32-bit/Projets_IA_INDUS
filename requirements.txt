@@ -6,7 +6,7 @@ numpy
 scikit-learn
 joblib
 # Épinglé : le serveur MLflow du profil monitoring (même version) lit la base des runs (ADR-0011).
-mlflow-skinny==3.16.1
+mlflow-skinny==3.18.0
 sqlalchemy
 alembic
 pymongo
