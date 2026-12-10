@@ -1,5 +1,7 @@
-# Veille automatique des dépendances (ADR-0007) : une pull request par mise à jour, vers develop,
-# validée par la CI avant fusion. Les failles connues (alertes Dependabot) sont signalées en plus.
+# Veille automatique des dépendances (ADR-0007, cours 8 « anticiper les fins de support ») :
+# une pull request par mise à jour, vers develop, validée par la CI avant fusion. Les failles
+# connues (alertes Dependabot) sont signalées en plus. Les composants et leurs dates de fin de
+# support sont suivis dans docs/fins-de-support.md.
 version: 2
 updates:
   - package-ecosystem: pip
@@ -11,13 +13,42 @@ updates:
     commit-message:
       prefix: "build(deps)"
 
+  # Images de base des Dockerfiles (application, Airflow, simulateur ERP).
   - package-ecosystem: docker
-    directories: ["/", "/orchestrator"]
+    directories: ["/", "/orchestrator", "/erp_simulator"]
     target-branch: develop
     schedule:
       interval: weekly
     commit-message:
       prefix: "build(docker)"
+
+  # Images des services des fichiers compose (MongoDB, RabbitMQ, Prometheus, Grafana, ELK…).
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(docker)"
+    groups:
+      # Elasticsearch, Logstash et Kibana doivent garder la même version : une seule PR.
+      elk:
+        patterns: ["elasticsearch", "logstash", "kibana"]
+    ignore:
+      # Images construites par le projet : rien à chercher sur Docker Hub.
+      - dependency-name: "livraison-express-*"
+      - dependency-name: "ghcr.io/gianduja32-bit/projets_ia_indus"
+      # Montées planifiées à la main (docs/fins-de-support.md) :
+      # - bases de données : une version majeure demande de migrer les données du volume ;
+      - dependency-name: "mongo"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      # - serveur MLflow : même version que mlflow-skinny, proposé par la PR pip ;
+      - dependency-name: "ghcr.io/mlflow/mlflow"
+      # - Jaeger : dernière version compatible avec la source de données Grafana (README).
+      - dependency-name: "jaegertracing/jaeger"
 
   - package-ecosystem: github-actions
     directory: /
