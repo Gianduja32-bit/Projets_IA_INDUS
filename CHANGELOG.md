@@ -20,6 +20,11 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 - L'ADR temps réel est renuméroté 0014 (il portait le numéro 0012) : 0012 et 0013 reviennent aux deux ADR demandés au cours 8.
 - [docs/rgpd.md](docs/rgpd.md) et [docs/budget.md](docs/budget.md) ne sont plus des brouillons : dossier RGPD (rôles, politique de conservation, analyse d'impact, violation de données) et détail des coûts (prix OVHcloud du cours, AWS, tiers des centres de données, coût total).
 
+## [0.3.1] - 2026-12-10
+
+### Fixed
+- `scripts/init-secrets.sh` fonctionne sur une machine qui n'a que Docker (projet récupéré en zip) : sans environnement Python (`.venv`), les clés d'API sont créées avec l'image Docker du projet. Avant, le script s'arrêtait sans message et laissait une clé vide, qu'une relance ne recréait pas ; une clé vide est maintenant recréée.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
@@ -98,7 +103,8 @@ Format [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnement [
 ### Changed
 - Remplacement du package `express_delivery` par la correction du cours (`livraison_express_lite`).
 
-[Unreleased]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Gianduja32-bit/Projets_IA_INDUS/releases/tag/v0.1.0

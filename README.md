@@ -50,6 +50,8 @@ flowchart LR
 
 ## Démarrage rapide
 
+Prérequis : Docker avec Compose ; pour la prod, `bash` et `openssl` (présents sur macOS et Linux ; sous Windows, utilisez WSL). Python ne sert qu'à développer sans Docker. Le projet se relance tel quel depuis le zip de GitHub : sans environnement Python, `init-secrets.sh` crée les clés d'API avec l'image Docker du projet.
+
 ### Environnement de test (éphémère)
 
 MongoDB en mémoire est remplie avec 2 000 commandes de l'ERP. Le modèle est entraîné puis l'API démarre, sans contrôle d'accès.
@@ -72,7 +74,7 @@ curl -X POST localhost:8000/predict -H "X-API-Key: $(cat secrets/clients/erp.key
      -H "Content-Type: application/json" -d @order.json
 ```
 
-`init-secrets.sh` génère les mots de passe (MongoDB, PostgreSQL, RabbitMQ, Grafana) et les clés d'API (`secrets/clients/*.key`). Ce dossier n'est jamais versionné. Relancé après une mise à jour, le script n'ajoute que les secrets manquants.
+`init-secrets.sh` génère les mots de passe (MongoDB, PostgreSQL, RabbitMQ, Grafana) et les clés d'API (`secrets/clients/*.key`). Ce dossier n'est jamais versionné. Relancé après une mise à jour, le script n'ajoute que les secrets manquants. Si le port 8000 est déjà pris, préfixez chaque commande par `API_PORT=8001` et appelez `localhost:8001`.
 
 Les profils s'ajoutent à la pile de base :
 

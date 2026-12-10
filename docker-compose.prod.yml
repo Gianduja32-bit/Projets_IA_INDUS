@@ -13,7 +13,7 @@
 # En production réelle, MongoDB est alimentée par l'ETL de l'ERP : le profil `erp` ne sert qu'à
 # la démonstration. L'API démarre sans modèle (503 sur /health/ready) puis charge automatiquement
 # le premier modèle entraîné et chaque réentraînement.
-# Pour utiliser l'image publiée par la CI : APP_VERSION=0.3.0 docker compose ... pull api
+# Pour utiliser l'image publiée par la CI : APP_VERSION=0.3.1 docker compose ... pull api
 #
 # Sécurité (ADR-0007) : aucun mot de passe dans ce fichier. Les secrets sont des fichiers de
 # ./secrets/ (jamais versionnés) montés dans /run/secrets/ des seuls services qui en ont besoin.
