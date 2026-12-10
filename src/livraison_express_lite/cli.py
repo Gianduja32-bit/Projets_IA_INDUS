@@ -80,7 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     subcommands.add_parser(
         "publish-orders",
-        help="Publier en continu les nouvelles commandes du jour dans RabbitMQ (ADR-0012).",
+        help="Publier en continu les nouvelles commandes du jour dans RabbitMQ (ADR-0014).",
     )
 
     logistician = subcommands.add_parser(
@@ -196,7 +196,11 @@ def _publish_orders() -> int:
     publisher = OrderPublisher(
         orders=build_order_repository(settings),
         predictor=PredictionClient(settings.prediction_api_url, settings.prediction_api_key),
-        queue=QueuePublisher(settings.rabbitmq_url, settings.delivery_queue),
+        queue=QueuePublisher(
+            settings.rabbitmq_url,
+            settings.delivery_queue,
+            message_ttl_seconds=settings.delivery_message_ttl_hours * 3600,
+        ),
         checkpoint=Checkpoint(settings.publisher_checkpoint_file),
         batch_size=settings.publisher_batch_size,
     )

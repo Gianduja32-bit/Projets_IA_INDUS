@@ -9,7 +9,7 @@
 ## Contexte et problème
 
 Une alerte de latence (ADR 0008) dit **que** `/predict` est lent, pas **où** part le temps :
-désérialisation, modèle, base de données, réseau ? Avec le streaming (ADR 0012), une
+désérialisation, modèle, base de données, réseau ? Avec le streaming (ADR 0014), une
 commande traverse plusieurs services : publisher, API, RabbitMQ, interface du logisticien.
 
 Une **trace** suit une requête de bout en bout. Chaque étape est un *span* chronométré,
@@ -48,7 +48,7 @@ répartition de charge.
   - `train_model` → `load_training_data`, `fit`, `evaluate`, `mlflow.log_model`,
     `quality_gate`, `save_model` : le job d'entraînement se lit aussi en Gantt.
 - **Propagation** : le publisher injecte le contexte dans l'appel HTTP à l'API et dans les
-  en-têtes du message RabbitMQ ; l'interface du logisticien le reprend (ADR 0012). Une
+  en-têtes du message RabbitMQ ; l'interface du logisticien le reprend (ADR 0014). Une
   commande = une seule trace, du publisher jusqu'à la notification.
 - Chaque réponse de l'API porte l'en-tête `X-Trace-Id`, et chaque log le champ `trace_id`
   (ADR 0010) : alerte → trace → logs.

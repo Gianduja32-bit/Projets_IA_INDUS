@@ -82,7 +82,7 @@ src/livraison_express_lite/
 │   ├── metrics.py               # métriques Prometheus (SLI, modèle, sécurité)
 │   ├── tracing.py               # traces OpenTelemetry -> Jaeger
 │   └── structured_logging.py    # logs JSON corrélés par trace_id
-└── streaming/                   # cours 6, ADR-0012
+└── streaming/                   # cours 6, ADR-0014
     ├── messages.py              # message « livraison à préparer », versionné
     ├── broker.py                # RabbitMQ : file quorum, publication confirmée
     ├── publisher.py             # nouvelles commandes -> prédiction -> file
@@ -93,7 +93,8 @@ src/livraison_express_lite/
 
 Autour du paquet : `deploy/` (nginx, initialisation de MongoDB), `monitoring/` (Prometheus,
 Grafana, Logstash), `orchestrator/` (DAG Airflow), `scripts/init-secrets.sh`,
-`erp_simulator/` (ERP du cours, externe à l'application) et `docs/` (ADR, CI/CD).
+`erp_simulator/` (ERP du cours, externe à l'application) et `docs/` (ADR, CI/CD, RGPD,
+coûts, fins de support).
 
 | Couche | Question | Exemples |
 |---|---|---|
@@ -548,12 +549,13 @@ depuis, et où.
 | modèle local, sans contrôle ni retour arrière | ✅ contrôle qualité avant publication, ancien modèle conservé, historique MLflow, image versionnée | ADR-0002, ADR-0005, ADR-0011 |
 | authentification, autorisation, limitation de débit absentes | ✅ clés d'API à rôles, reverse proxy, secrets | ADR-0007 |
 | supervision et dérive à construire | ✅ métriques et SLO, traces, logs, alertes de dérive | ADR-0008 à 0011 |
-| aucun temps réel | ✅ file RabbitMQ et interface du logisticien | ADR-0012 |
+| aucun temps réel | ✅ file RabbitMQ et interface du logisticien | ADR-0014 |
 | `Core` est un singleton | ⚠️ inchangé : complique la configuration et les tests parallèles | section 12 |
 | version du modèle = métadonnée | ⚠️ pas encore de registre de modèles (MLflow Model Registry) | ADR-0002 |
 | pas d'historique des prédictions | ⚠️ seulement les métriques agrégées et les logs | ADR-0010 |
 | HTTPS, haute disponibilité | 🔜 au passage au cloud (ALB, plusieurs instances) | ADR-0004, ADR-0005 |
-| conformité RGPD, budget | ⚠️ brouillons à compléter après le cours du 10/12 ; rotation des logs des conteneurs faite | [docs/rgpd.md](docs/rgpd.md), [docs/budget.md](docs/budget.md) |
+| conformité RGPD, budget | ✅ données personnelles retirées avant le traitement ; durées de conservation appliquées par l'outil (file 24 h, logs 30 jours, journal des accès 1 an) ; contact du DPO ; coûts chiffrés | ADR-0012, ADR-0013, [docs/rgpd.md](docs/rgpd.md), [docs/budget.md](docs/budget.md) |
+| dépendances qui vieillissent | ⚠️ suivies par Dependabot et une revue trimestrielle ; Airflow 2 hors support depuis le 22/04/2026, migration vers Airflow 3 à faire | [docs/fins-de-support.md](docs/fins-de-support.md) |
 
 ```mermaid
 flowchart LR
@@ -562,7 +564,8 @@ flowchart LR
     C --> D[Sécurité ✅]
     D --> E[Monitoring et alertes ✅]
     E --> F[Temps réel ✅]
-    F --> G[Registre de modèles 🔜]
+    F --> R[RGPD et coûts ✅]
+    R --> G[Registre de modèles 🔜]
     G --> H[Cloud : HTTPS, haute disponibilité 🔜]
 ```
 

@@ -270,6 +270,30 @@ services:
           memory: 1536m
     restart: unless-stopped
 
+  elasticsearch-setup:
+    # Durées de conservation des logs (RGPD, ADR-0013), posées à chaque démarrage (idempotent) :
+    # politiques ILM qui suppriment les index après 30 jours (logs techniques) ou 1 an
+    # (journal des accès), et modèles d'index qui les appliquent à chaque nouvel index. Le
+    # dernier appel rattache à la politique de 30 jours les index créés avant ces modèles
+    # (version 0.3.0), sans réplica comme les autres : un seul nœud, sinon ils restent jaunes.
+    # Logstash attend la fin de ce service pour écrire.
+    profiles: ["logs"]
+    image: curlimages/curl:8.17.0
+    logging: *logging
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        put() { curl -sS --fail-with-body -X PUT "http://elasticsearch:9200/$$1" -H 'Content-Type: application/json' -d "$$2"; echo; }
+        put _ilm/policy/livraison-logs-30j '{"policy": {"phases": {"delete": {"min_age": "30d", "actions": {"delete": {}}}}}}'
+        put _ilm/policy/livraison-acces-1an '{"policy": {"phases": {"delete": {"min_age": "365d", "actions": {"delete": {}}}}}}'
+        put _index_template/livraison-logs '{"index_patterns": ["livraison-logs-*"], "priority": 200, "template": {"settings": {"index.lifecycle.name": "livraison-logs-30j", "index.number_of_replicas": 0}}}'
+        put _index_template/livraison-logs-acces '{"index_patterns": ["livraison-logs-acces-*"], "priority": 300, "template": {"settings": {"index.lifecycle.name": "livraison-acces-1an", "index.number_of_replicas": 0}}}'
+        put 'livraison-logs-20*/_settings?allow_no_indices=true' '{"index.lifecycle.name": "livraison-logs-30j", "index.number_of_replicas": 0}'
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: "no"
+
   logstash:
     profiles: ["logs"]
     image: logstash:9.5.7
@@ -283,6 +307,8 @@ services:
     depends_on:
       elasticsearch:
         condition: service_healthy
+      elasticsearch-setup:
+        condition: service_completed_successfully   # modèles d'index posés avant le 1er index
     deploy:
       resources:
         limits:
@@ -354,7 +380,7 @@ services:
       - "127.0.0.1:${MLFLOW_PORT:-5500}:5000"
     restart: unless-stopped
 
-  # ---- Temps réel (ADR-0012) : file des livraisons du jour et interface du logisticien ----
+  # ---- Temps réel (ADR-0014) : file des livraisons du jour et interface du logisticien ----
   rabbitmq:
     profiles: ["streaming"]
     image: rabbitmq:4.4-management

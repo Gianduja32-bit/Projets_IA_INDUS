@@ -1,6 +1,6 @@
 # ADR 0004 — Cloud, on-premise ou local ?
 
-- **Statut** : Accepté
+- **Statut** : Accepté, chiffré par [ADR 0012](0012-estimation-des-couts.md)
 - **Date** : 2026-11-17
 - **Décideurs** : équipe projet `eligibilite-livraison-express`
 - **Code concerné** : `docker-compose.test.yml`, `docker-compose.prod.yml`

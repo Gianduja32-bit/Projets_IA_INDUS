@@ -1,4 +1,4 @@
-"""Temps réel : la file des livraisons du jour et l'interface du logisticien (ADR-0012).
+"""Temps réel : la file des livraisons du jour et l'interface du logisticien (ADR-0014).
 
 ```
 ERP -> MongoDB --(publisher)--> RabbitMQ « livraisons_du_jour » --(logisticien)--> navigateur

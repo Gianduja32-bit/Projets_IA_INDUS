@@ -1,4 +1,4 @@
-"""RabbitMQ : connexion, file `livraisons_du_jour` et publication confirmée (ADR-0012).
+"""RabbitMQ : connexion, file `livraisons_du_jour` et publication confirmée (ADR-0014).
 
 Garanties retenues (cours 6) :
 
@@ -9,6 +9,11 @@ Garanties retenues (cours 6) :
   fois le message accepté par le broker, sinon il lève une exception et le publisher
   réessaie : aucune commande n'est perdue (livraison « au moins une fois ») ;
 - côté consommateur, **acquittement manuel** après traitement (voir `logistician.py`).
+
+Conservation limitée (cours 8, ADR-0013) : chaque message porte une **durée de vie**
+(propriété AMQP `expiration`, 24 h par défaut). Une commande du jour qu'aucune interface n'a
+lue dans ce délai est supprimée par RabbitMQ. La durée est portée par le message et non par
+un argument de la file : une file déjà déclarée n'a pas à être recréée.
 """
 from __future__ import annotations
 
@@ -46,9 +51,14 @@ class QueuePublisher:
     la referme et l'envoi suivant en rouvre une (redémarrage de RabbitMQ par exemple).
     """
 
-    def __init__(self, url: str, queue: str):
+    def __init__(self, url: str, queue: str, message_ttl_seconds: float = 0):
+        """`message_ttl_seconds` : durée de vie d'un message non lu ; 0 = illimitée."""
         self._url = url
         self._queue = queue
+        # RabbitMQ attend la durée de vie en millisecondes, sous forme de texte.
+        self._expiration = (
+            str(int(message_ttl_seconds * 1000)) if message_ttl_seconds > 0 else None
+        )
         self._connection: pika.BlockingConnection | None = None
         self._channel: BlockingChannel | None = None
 
@@ -76,6 +86,7 @@ class QueuePublisher:
             properties=pika.BasicProperties(
                 content_type="application/json",
                 delivery_mode=pika.DeliveryMode.Persistent,
+                expiration=self._expiration,
                 message_id=message_id,
                 timestamp=int(time.time()),
                 headers=headers,

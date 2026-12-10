@@ -41,7 +41,7 @@ COPY --from=builder /opt/venv /opt/venv
 # Volumes partagés, créés ici pour appartenir à l'utilisateur app (le reste est en lecture seule) :
 #   /data                : modèle et runs MLflow (trainer -> api) ;
 #   /var/log/livraison   : logs JSON lus par Logstash (ADR-0010) ;
-#   /var/lib/livraison   : dernière commande publiée par le publisher temps réel (ADR-0012).
+#   /var/lib/livraison   : dernière commande publiée par le publisher temps réel (ADR-0014).
 RUN mkdir /data /var/log/livraison /var/lib/livraison \
     && chown app /data /var/log/livraison /var/lib/livraison
 WORKDIR /app

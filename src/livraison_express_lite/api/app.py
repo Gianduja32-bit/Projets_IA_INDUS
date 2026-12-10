@@ -65,6 +65,8 @@ def create_app() -> FastAPI:
     api = FastAPI(
         title="Livraison Express Lite",
         version=__version__,
+        # Contact du DPO dans la documentation de l'API (RGPD, ADR-0013).
+        contact={"name": "Délégué à la protection des données", "email": settings.dpo_email},
         docs_url="/docs" if docs_enabled else None,
         redoc_url=None,
         openapi_url="/openapi.json" if docs_enabled else None,

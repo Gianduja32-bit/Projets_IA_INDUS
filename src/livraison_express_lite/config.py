@@ -74,11 +74,18 @@ class Settings(BaseSettings):
     # Fichier des empreintes de clés d'API (secret Docker) ; vide = contrôle d'accès désactivé.
     api_keys_file: str = ""
 
-    # --- Temps réel : file des livraisons du jour (ADR-0012) ---
+    # --- Données personnelles (RGPD, ADR-0013) ---
+    # Contact du délégué à la protection des données (DPO), affiché en bas de l'interface du
+    # logisticien et dans la documentation de l'API. Le domaine `.example` est réservé.
+    dpo_email: str = "dpo@livraison-express.example"
+
+    # --- Temps réel : file des livraisons du jour (ADR-0014) ---
     # URL AMQP de RabbitMQ (secret Docker en prod : elle contient le mot de passe).
     rabbitmq_url: str = "amqp://localhost:5672/%2F"
     # File durable (quorum) lue par l'interface du logisticien.
     delivery_queue: str = "livraisons_du_jour"
+    # Durée de vie d'une livraison non lue dans la file (RGPD, ADR-0013) ; 0 = illimitée.
+    delivery_message_ttl_hours: float = 24.0
     # API de prédiction appelée par le publisher, et sa clé d'API (rôle user, secret Docker).
     prediction_api_url: str = "http://localhost:8000"
     prediction_api_key: str = ""

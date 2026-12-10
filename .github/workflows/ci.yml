@@ -16,7 +16,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.13"]
+        # 3.13 : version de l'image (correctifs de sécurité seulement jusqu'en 10/2029).
+        # 3.14 : version suivante, testée à l'avance (docs/fins-de-support.md).
+        python-version: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

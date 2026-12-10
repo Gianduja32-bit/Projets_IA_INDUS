@@ -134,7 +134,7 @@ groups:
         annotations:
           summary: "Plus de 10 refus d'accès par minute : clé expirée encore utilisée ou tentative d'intrusion."
 
-  # Temps réel : file des livraisons du jour et interface du logisticien (ADR-0012).
+  # Temps réel : file des livraisons du jour et interface du logisticien (ADR-0014).
   - name: temps-reel
     rules:
       - alert: LogisticienDeconnecte

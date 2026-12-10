@@ -1,4 +1,4 @@
-"""Interface du logisticien : consomme la file et affiche les livraisons du jour (ADR-0012).
+"""Interface du logisticien : consomme la file et affiche les livraisons du jour (ADR-0014).
 
 - Un thread consomme `livraisons_du_jour`. L'acquittement est manuel et envoyé APRÈS
   l'inscription au tableau : un arrêt brutal entre les deux fait redélivrer le message,
@@ -21,6 +21,7 @@ import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from html import escape
 from importlib import resources
 from typing import Any
 
@@ -233,9 +234,12 @@ def create_logistician_app(settings: Settings | None = None, consume: bool = Tru
     app.state.broadcaster = broadcaster
     app.state.consumer = consumer
 
+    # Contact du DPO en bas de page (RGPD, ADR-0013), échappé comme toute valeur insérée.
+    page_html = PAGE.replace("{{DPO_EMAIL}}", escape(settings.dpo_email))
+
     @app.get("/", response_class=HTMLResponse)
     def page() -> str:
-        return PAGE
+        return page_html
 
     @app.get("/api/deliveries")
     def deliveries(limit: int = Query(300, ge=1, le=2000)) -> dict[str, Any]:

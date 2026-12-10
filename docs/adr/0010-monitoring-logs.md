@@ -1,6 +1,6 @@
 # ADR 0010 — Solution de monitoring : logs
 
-- **Statut** : Accepté
+- **Statut** : Accepté, complété par [ADR 0013](0013-donnees-personnelles.md) (durées de conservation)
 - **Date** : 2026-12-08
 - **Décideurs** : équipe projet `eligibilite-livraison-express`
 - **Code concerné** : `observability/structured_logging.py`, `api/app.py` (journal des accès),
@@ -100,6 +100,7 @@ défaut est `INFO` (`DEBUG` multiplierait le volume).
 
 **Suivi**
 
-- Politique de rétention : supprimer les index de plus de 30 jours (Index Lifecycle
-  Management).
+- ✅ Politique de rétention (Index Lifecycle Management), mise en place par
+  l'[ADR 0013](0013-donnees-personnelles.md) : 30 jours pour les logs techniques, 1 an pour
+  le journal des accès, désormais rangé dans des index mensuels `livraison-logs-acces-AAAA.MM`.
 - Activer la sécurité Elasticsearch (TLS, utilisateurs) avant une vraie production.

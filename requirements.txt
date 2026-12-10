@@ -16,6 +16,6 @@ opentelemetry-sdk
 opentelemetry-exporter-otlp-proto-http
 opentelemetry-instrumentation-fastapi
 opentelemetry-instrumentation-pymongo
-# Temps réel : client RabbitMQ (ADR-0012). BlockingConnection (API du cours) est dépréciée
+# Temps réel : client RabbitMQ (ADR-0014). BlockingConnection (API du cours) est dépréciée
 # depuis pika 1.5 et supprimée en 2.0 : épinglé < 2 en attendant la migration.
 pika>=1.5.1,<2

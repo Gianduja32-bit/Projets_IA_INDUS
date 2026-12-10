@@ -1,4 +1,4 @@
-"""Message de la file `livraisons_du_jour` : une livraison à préparer (ADR-0012).
+"""Message de la file `livraisons_du_jour` : une livraison à préparer (ADR-0014).
 
 Le message ne transporte que ce dont le logisticien a besoin pour préparer le colis, pas
 toutes les variables du modèle (minimisation des données). Il porte un numéro de version

@@ -64,7 +64,7 @@ class OrderRepository(ABC):
         (depuis le début si None), datées de `since` ou après (toutes si None), triées par
         identifiant croissant.
 
-        Lecture incrémentale du flux de l'ERP (publisher temps réel, ADR-0012) : les
+        Lecture incrémentale du flux de l'ERP (publisher temps réel, ADR-0014) : les
         identifiants de l'ERP sont séquentiels et de longueur fixe (`ERP-00000001`), donc
         l'ordre alphabétique est l'ordre d'arrivée.
         """
