@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Étape 1 : build (image lourde : dépendances et paquet de l'application) ----
-FROM python:3.13-slim AS builder
+FROM python:3.15-slim AS builder
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /build
 
@@ -27,7 +27,7 @@ RUN /opt/venv/bin/python -m pytest -q
 
 # ---- Étape finale : image minimale pour la production ----
 # Sans tests, sans pip/requirements, sans .git, sans .env, sans documentation.
-FROM python:3.13-slim AS runtime
+FROM python:3.15-slim AS runtime
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
